@@ -1,0 +1,371 @@
+/**
+ * La grille : un vrai tableau HTML, et rien d'autre.
+ *
+ * Ce n'est pas un détail d'implémentation, c'est la seule façon d'obtenir qu'un
+ * lecteur d'écran annonce « Carré, Marie, 24 » quand on entre dans une case. Une
+ * grille faite de `div` en flex ne le fera jamais, quel que soit le nombre
+ * d'attributs qu'on lui ajoute : c'est l'association `th scope="row"` /
+ * `th scope="col"` que les lecteurs exploitent, et elle n'existe que dans un
+ * tableau.
+ *
+ * Deux conséquences qu'on assume :
+ *
+ * — **Les cases sont en lignes, les joueurs en colonnes**, toujours, dans
+ *   l'ordre canonique (R30) et l'ordre des sièges. Jamais transposée, jamais
+ *   retriée par score. Une grille qui bouge n'est plus une grille : le joueur
+ *   qui cherche son brelan le cherche à la même hauteur du premier au dernier
+ *   tour, et c'est ce qui permet de la lire du coin de l'œil.
+ *
+ * — **Les colonnes sont triées par `.seat`**, pas par position dans
+ *   `room.players`. Le serveur renumérote les sièges sans réordonner le tableau
+ *   des joueurs ; se fier à l'ordre du tableau ferait un jour glisser toute une
+ *   colonne d'un joueur à l'autre. On passe donc par `game.players`, qui est
+ *   indexé par siège.
+ *
+ * Les valeurs viennent de `shownSheets` et jamais de l'état serveur : la file
+ * d'affichage écrit case par case, et un total qui saurait déjà tout avant que
+ * l'encre ne coule trahirait le résultat.
+ */
+
+import { useEffect, useRef, useState, type JSX } from 'react';
+
+import {
+  EXTRA_YAMS_POINTS,
+  UPPER_BONUS_POINTS,
+  UPPER_BONUS_THRESHOLD,
+  type GameView,
+  type RoomView,
+  type Sheet,
+  type Slot,
+} from '@yamstom/engine';
+
+import {
+  lowerOf,
+  prefersReducedMotion,
+  seatOf,
+  SLOT_COPY,
+  TOTAL_ROLL_MS,
+  upperOf,
+} from '../anim/tokens.js';
+import { nameAtSeat, shownSheetOf } from '../lib/store.js';
+import { PIN_SHADOW, ScoreCell } from './ScoreCell.js';
+
+/* ------------------------------------------------------------------ */
+/* Sommes affichables                                                  */
+/* ------------------------------------------------------------------ */
+
+function sumOf(sheet: Sheet, slots: readonly Slot[]): number {
+  return slots.reduce((sum, slot) => sum + (sheet[slot] ?? 0), 0);
+}
+
+/**
+ * Ce qu'une colonne totalise, à partir de ce qui est **affiché**.
+ *
+ * Le bonus est recalculé depuis la grille visible plutôt que lu dans
+ * `PlayerView` : les deux disent la même chose, mais seul le premier arrive en
+ * même temps que le chiffre qui l'a déclenché. Un bonus qui apparaîtrait une
+ * demi-seconde avant la case des six ferait douter de l'ordre des choses.
+ */
+export interface ColumnTotals {
+  upper: number;
+  bonus: number;
+  lower: number;
+  extra: number;
+  total: number;
+}
+
+export function totalsOfSheet(
+  sheet: Sheet,
+  slots: readonly Slot[],
+  options: GameView['options'],
+  extraYams: number,
+): ColumnTotals {
+  const upper = sumOf(sheet, upperOf(slots));
+  const bonus = options.bonusSuperieur && upper >= UPPER_BONUS_THRESHOLD ? UPPER_BONUS_POINTS : 0;
+  const lower = sumOf(sheet, lowerOf(slots));
+  const extra = extraYams * EXTRA_YAMS_POINTS;
+  return { upper, bonus, lower, extra, total: upper + bonus + lower + extra };
+}
+
+/* ------------------------------------------------------------------ */
+/* Le total qui roule                                                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Un total qui rejoint sa nouvelle valeur au lieu de sauter dessus.
+ *
+ * Trois cents millisecondes : assez pour que l'œil suive le chiffre et
+ * comprenne *de combien* il a bougé, pas assez pour qu'on l'attende. C'est la
+ * seule information de la grille qui gagne à être racontée plutôt que posée.
+ */
+function RollingTotal({ value }: { value: number }): JSX.Element {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+
+  useEffect(() => {
+    const start = from.current;
+    if (start === value || prefersReducedMotion()) {
+      from.current = value;
+      setShown(value);
+      return;
+    }
+    const t0 = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const ratio = Math.min(1, (now - t0) / TOTAL_ROLL_MS);
+      const eased = 1 - (1 - ratio) ** 3;
+      setShown(Math.round(start + (value - start) * eased));
+      if (ratio < 1) frame = requestAnimationFrame(step);
+      else from.current = value;
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+
+  return <>{shown}</>;
+}
+
+/* ------------------------------------------------------------------ */
+/* La grille                                                           */
+/* ------------------------------------------------------------------ */
+
+export interface ScoreGridProps {
+  game: GameView;
+  room: RoomView;
+  /** Colonnes à dessiner, déjà triées par siège. */
+  seats: readonly number[];
+  shownSheets: readonly Sheet[];
+  /** Case armée pour un barrage, en attente de son second clic. */
+  armed: Slot | null;
+  /** L'affichage n'a pas rattrapé le serveur. */
+  frozen: boolean;
+  /** La case que la file vient d'écrire, pour l'animation d'encre. */
+  inked: { seat: number; slot: Slot; id: number } | null;
+  /** Épingler ma colonne au bord droit : seulement quand le tableau peut défiler. */
+  pinMine: boolean;
+  onActivate: (slot: Slot) => void;
+}
+
+/**
+ * Largeur figée de la colonne des noms de case.
+ *
+ * Elle est fixe pour une raison précise : ma colonne s'épingle juste après elle
+ * quand le tableau défile, et un décalage exprimé en pixels a besoin d'une
+ * référence qui ne bouge pas d'une ligne à l'autre. `7.5rem` tient « Grande
+ * suite » sans césure à toutes les tailles de texte raisonnables.
+ */
+const NAME_WIDTH = '7.5rem';
+
+const NAME_COL = 'sticky left-0 z-20';
+const HEAD_ROW = 'sticky top-0';
+
+export function ScoreGrid({
+  game,
+  room,
+  seats,
+  shownSheets,
+  armed,
+  frozen,
+  inked,
+  pinMine,
+  onActivate,
+}: ScoreGridProps): JSX.Element {
+  const upper = upperOf(game.slots);
+  const lower = lowerOf(game.slots);
+  const writable = new Set(game.writable);
+
+  const columns = seats.map((seat) => {
+    const sheet = shownSheetOf(shownSheets, seat);
+    const player = game.players[seat];
+    return {
+      seat,
+      sheet,
+      mine: seat === game.seat,
+      identity: seatOf(seat),
+      name: nameAtSeat(room, seat),
+      totals: totalsOfSheet(sheet, game.slots, game.options, player?.extraYams ?? 0),
+    };
+  });
+
+  const renderRow = (slot: Slot) => {
+    const copy = SLOT_COPY[slot];
+    return (
+      <tr key={slot}>
+        <th
+          scope="row"
+          className={`${NAME_COL} border-b py-0 pr-2 pl-3 text-left text-[13px] font-semibold whitespace-nowrap`}
+          style={{
+            borderColor: 'var(--rule)',
+            background: '#fdfaf3',
+            color: 'var(--ink-hi)',
+            width: NAME_WIDTH,
+            minWidth: NAME_WIDTH,
+          }}
+        >
+          {copy.label}
+        </th>
+        {columns.map((column) => (
+          <ScoreCell
+            key={column.seat}
+            slot={slot}
+            value={column.sheet[slot]}
+            preview={game.preview[slot]}
+            mine={column.mine}
+            writable={column.mine && game.myTurn && writable.has(slot)}
+            armed={column.mine && armed === slot}
+            frozen={frozen}
+            pinned={pinMine && column.mine}
+            strong={game.rollsLeft === 0}
+            inkKey={
+              inked !== null && inked.seat === column.seat && inked.slot === slot ? inked.id : null
+            }
+            identity={column.identity}
+            onActivate={onActivate}
+          />
+        ))}
+      </tr>
+    );
+  };
+
+  const renderSum = (
+    label: string,
+    pick: (totals: ColumnTotals) => number,
+    tone: 'discret' | 'fort',
+    detail?: string,
+  ) => (
+    <tr key={label}>
+      <th
+        scope="row"
+        className={`${NAME_COL} py-1.5 pr-2 pl-3 text-left whitespace-nowrap`}
+        style={{
+          background: '#fdfaf3',
+          borderTop: tone === 'fort' ? '2px solid var(--rule-strong)' : '1px solid var(--rule-firm)',
+          borderBottom: '1px solid var(--rule)',
+          width: NAME_WIDTH,
+          minWidth: NAME_WIDTH,
+        }}
+      >
+        <span
+          className={tone === 'fort' ? 'text-[13px] font-bold' : 'text-[11px] font-bold'}
+          style={{ color: tone === 'fort' ? 'var(--ink-hi)' : 'var(--ink-mid)' }}
+        >
+          {label}
+        </span>
+        {detail !== undefined && (
+          <span className="ml-1.5 text-[10px]" style={{ color: 'var(--ink-lo)' }}>
+            {` ${detail}`}
+          </span>
+        )}
+      </th>
+      {columns.map((column) => (
+        <td
+          key={column.seat}
+          className={`text-center${pinMine && column.mine ? ' sticky left-[7.5rem] right-0 z-20' : ''}`}
+          style={{
+            background: column.mine ? '#fffdf7' : '#fdfaf3',
+            boxShadow: pinMine && column.mine ? PIN_SHADOW : undefined,
+            borderTop:
+              tone === 'fort' ? '2px solid var(--rule-strong)' : '1px solid var(--rule-firm)',
+            borderBottom: '1px solid var(--rule)',
+          }}
+        >
+          <span
+            className={tone === 'fort' ? 'tnum text-base font-bold' : 'tnum text-xs font-bold'}
+            style={{ color: tone === 'fort' ? column.identity.shade : 'var(--ink-mid)' }}
+          >
+            {tone === 'fort' ? <RollingTotal value={pick(column.totals)} /> : pick(column.totals)}
+          </span>
+        </td>
+      ))}
+    </tr>
+  );
+
+  return (
+    /*
+      Sur grand écran la grille est bornée en hauteur : elle défile sous ses
+      en-têtes collants, ce qui garde le nom de case et ma colonne sous les yeux.
+      Sur petit écran on ne borne rien — un cadre qui défile à l'intérieur d'une
+      page qui défile est le pire objet tactile qui soit, et la page entière
+      déroule très bien treize lignes.
+    */
+    <div className="overflow-x-auto lg:max-h-[min(78vh,46rem)] lg:overflow-auto">
+      <table className="w-full border-collapse text-sm">
+        <caption className="sr-only">
+          Grille de score : les treize cases en lignes, les joueurs en colonnes, dans
+          l’ordre des sièges. Les cases vides de votre colonne portent ce que la main
+          courante y rapporterait.
+        </caption>
+
+        <thead>
+          <tr>
+            <th
+              scope="col"
+              className={`${HEAD_ROW} ${NAME_COL} z-40 border-b py-2 pr-2 pl-3 text-left text-[11px] font-bold tracking-[0.1em] uppercase`}
+              style={{
+                borderColor: 'var(--rule-firm)',
+                background: '#fdfaf3',
+                color: 'var(--ink-lo)',
+                width: NAME_WIDTH,
+                minWidth: NAME_WIDTH,
+              }}
+            >
+              Case
+            </th>
+            {columns.map((column) => {
+              const active = column.seat === game.current && !game.over;
+              return (
+                <th
+                  key={column.seat}
+                  scope="col"
+                  className={`${HEAD_ROW} border-b px-1 py-1.5${pinMine && column.mine ? ' sticky left-[7.5rem] right-0 z-40' : ' z-30'}`}
+                  style={{
+                    borderColor: 'var(--rule-firm)',
+                    background: column.mine ? '#fffdf7' : '#fdfaf3',
+                    boxShadow: [
+                      active ? `inset 0 -3px 0 ${column.identity.color}` : null,
+                      pinMine && column.mine ? PIN_SHADOW : null,
+                    ]
+                      .filter((rule) => rule !== null)
+                      .join(', '),
+                  }}
+                >
+                  <span className="flex min-w-[3.25rem] flex-col items-center gap-0.5">
+                    <span
+                      className={`motif motif-${column.identity.motif} grid size-6 place-items-center rounded-full text-[10px] font-bold`}
+                      style={{
+                        background: column.identity.color,
+                        color: column.identity.ink,
+                        outline: column.mine ? '2px solid var(--ink-hi)' : undefined,
+                        outlineOffset: '1px',
+                      }}
+                    >
+                      <span className="relative z-10">{column.identity.mark}</span>
+                    </span>
+                    <span
+                      className="max-w-[5.5rem] truncate text-[11px] font-bold"
+                      style={{ color: column.identity.shade }}
+                    >
+                      {column.name}
+                    </span>
+                    {column.mine && <span className="sr-only">votre colonne</span>}
+                  </span>
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+
+        <tbody>
+          {upper.map(renderRow)}
+          {renderSum('Partie haute', (totals) => totals.upper, 'discret')}
+          {game.options.bonusSuperieur &&
+            renderSum('Bonus', (totals) => totals.bonus, 'discret', '63 → +35')}
+          {lower.map(renderRow)}
+          {game.options.yamsJoker &&
+            renderSum('Yams en plus', (totals) => totals.extra, 'discret', '+100 chacun')}
+          {renderSum('Total', (totals) => totals.total, 'fort')}
+        </tbody>
+      </table>
+    </div>
+  );
+}

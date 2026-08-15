@@ -1,0 +1,414 @@
+@import 'tailwindcss';
+
+@import '@fontsource-variable/outfit';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/700.css';
+
+/**
+ * Yamstom, direction artistique.
+ *
+ * Le Yams n'est pas un jeu de plateau : c'est un carnet. Une feuille quadrillée,
+ * une colonne par joueur, des chiffres écrits à la main, des ratures, un total
+ * souligné deux fois. Tout part de là — papier crème, réglure au crayon, encre
+ * de stylo bille, un feutre par joueur.
+ *
+ * Le jeu rejoint une collection : une belote sur tapis vert, des petits chevaux
+ * en noyer verni, un Mastermind néon, une bataille corse rouge. Aucun n'est
+ * clair. Yamstom l'est, et c'est ce qui le rend reconnaissable en vignette : à
+ * côté de quatre écrans sombres, une feuille de papier.
+ *
+ * Les couleurs de siège sont dupliquées ici et dans `anim/tokens.ts` — le CSS ne
+ * peut pas lire le TypeScript, et l'inverse coûterait un calcul de style au
+ * rendu. Les deux tables sont voisines dans le dépôt et se modifient ensemble.
+ */
+
+@theme {
+  --font-sans: 'Outfit Variable', ui-rounded, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Le papier, du blanc de la marge au carton de la couverture. */
+  --color-paper-50: #fdfaf3;
+  --color-paper-100: #f7f1e4;
+  --color-paper-200: #efe6d3;
+  --color-paper-300: #e2d5bb;
+  --color-paper-400: #cdbb98;
+  --color-paper-500: #b09b74;
+
+  /* L'encre : graphite pour le texte, bille pour les traits, crayon rouge. */
+  --color-ink-900: #241f19;
+  --color-ink-700: #463f34;
+  --color-ink-500: #6f6455;
+  --color-ink-300: #9a8d79;
+
+  --color-bille: #24406f;
+  --color-crayon: #b4342a;
+  --color-feutre: #2f6b4f;
+  --color-or: #a9812f;
+}
+
+:root {
+  color-scheme: light;
+
+  --ink-hi: #241f19;
+  --ink-mid: #564d40;
+  --ink-lo: #857a68;
+
+  /* Les traits imprimés de la feuille : réglure fine, filets de tableau. */
+  --rule: rgb(36 31 25 / 0.13);
+  --rule-firm: rgb(36 31 25 / 0.26);
+  --rule-strong: rgb(36 31 25 / 0.5);
+
+  --bille: #24406f;
+  --crayon: #b4342a;
+  --feutre: #2f6b4f;
+  --or: #a9812f;
+
+  /* Les six feutres. Doivent rester identiques à `SEATS` dans tokens.ts. */
+  --seat-0: #2f4a7a;
+  --seat-1: #b4342a;
+  --seat-2: #2f6b4f;
+  --seat-3: #a9772a;
+  --seat-4: #6c3f6e;
+  --seat-5: #41565f;
+
+  /*
+   * Les ombres d'une feuille posée sur une table, pas d'une carte en lévitation :
+   * courtes, franches, presque sous l'objet.
+   */
+  --lift-1: 0 1px 2px rgb(60 44 20 / 0.1);
+  --lift-2: 0 1px 0 rgb(255 255 255 / 0.7), 0 2px 8px -2px rgb(60 44 20 / 0.18);
+  --lift-3: 0 1px 0 rgb(255 255 255 / 0.8), 0 12px 28px -12px rgb(60 44 20 / 0.4);
+  --press: inset 0 2px 4px rgb(60 44 20 / 0.16);
+}
+
+* {
+  min-width: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--ink-hi);
+  background: var(--color-paper-200);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+/* Chiffres tabulaires : un total ne doit jamais décaler ce qui l'entoure. */
+.tnum {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/**
+ * Le bureau : le sous-main sur lequel la feuille est posée.
+ *
+ * Un carton légèrement plus foncé que le papier, avec un grain. C'est ce qui
+ * permet à la feuille d'avoir un bord.
+ */
+.desk {
+  position: relative;
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgb(255 255 255 / 0.5) 0%, transparent 60%),
+    linear-gradient(180deg, var(--color-paper-200) 0%, var(--color-paper-300) 100%);
+}
+
+.desk::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.4;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.28'/%3E%3C/svg%3E");
+}
+
+/**
+ * La feuille : blanc crème, bord net, ombre courte.
+ *
+ * Pas de coin arrondi généreux : une feuille a des angles. Deux pixels
+ * suffisent à ne pas paraître coupant.
+ */
+.sheet {
+  position: relative;
+  background:
+    linear-gradient(180deg, var(--color-paper-50) 0%, var(--color-paper-100) 100%);
+  border: 1px solid var(--color-paper-300);
+  border-radius: 3px;
+  box-shadow: var(--lift-3);
+}
+
+/** Réglure : le quadrillage imprimé, très pâle, jamais au premier plan. */
+.ruled::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0.5;
+  background-image:
+    repeating-linear-gradient(0deg, transparent 0 27px, var(--rule) 27px 28px),
+    repeating-linear-gradient(90deg, transparent 0 27px, rgb(36 31 25 / 0.05) 27px 28px);
+}
+
+/** La marge rouge du cahier, à gauche. Un seul trait, et l'objet est nommé. */
+.margin-rule {
+  box-shadow: inset 2px 0 0 rgb(180 52 42 / 0.35);
+}
+
+/**
+ * Un encadré collé sur la feuille : un peu plus blanc, un filet, presque pas
+ * d'ombre. C'est une zone de la feuille, pas un objet posé dessus.
+ */
+.card {
+  background: rgb(255 253 247 / 0.72);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+
+.card-sunk {
+  background: rgb(226 213 187 / 0.34);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  box-shadow: var(--press);
+}
+
+/**
+ * Le tampon du code de table : encre bleue, légèrement de travers, un peu
+ * baveuse sur les bords. C'est la seule chose de l'écran qui n'est pas droite.
+ */
+.stamp {
+  color: var(--bille);
+  letter-spacing: 0.22em;
+  text-shadow: 0 0 1px rgb(36 64 111 / 0.35);
+}
+
+/* --- Boutons ---------------------------------------------------------- */
+
+/**
+ * Bouton principal : un bloc d'encre. Il s'enfonce de deux pixels quand on
+ * appuie, comme un tampon sur du papier.
+ */
+.btn-ink {
+  background: linear-gradient(180deg, #33538a 0%, var(--bille) 62%, #1b3159 100%);
+  color: #f7f1e4;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    0 2px 0 #16274a,
+    0 6px 12px -6px rgb(22 39 74 / 0.7);
+  transition:
+    transform 110ms cubic-bezier(0.2, 0.8, 0.3, 1),
+    filter 110ms ease;
+}
+
+.btn-ink:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.btn-ink:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 #16274a;
+}
+
+.btn-ink:disabled {
+  background: var(--color-paper-300);
+  color: var(--ink-lo);
+  box-shadow: inset 0 1px 2px rgb(60 44 20 / 0.12);
+  cursor: not-allowed;
+}
+
+/** Bouton discret : un trait au crayon, rien de plus. */
+.btn-quiet {
+  background: rgb(255 253 247 / 0.7);
+  color: var(--ink-mid);
+  border: 1px solid var(--rule-firm);
+  border-radius: 10px;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.btn-quiet:hover:not(:disabled) {
+  background: #fffdf7;
+  color: var(--ink-hi);
+}
+
+.btn-quiet:active:not(:disabled) {
+  box-shadow: var(--press);
+}
+
+.btn-quiet:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/**
+ * Champ de saisie : la ligne à remplir d'un formulaire papier. Pas de boîte,
+ * un trait sous le texte, qui s'épaissit quand on écrit dessus.
+ */
+.field {
+  background: rgb(255 255 255 / 0.55);
+  border: 1px solid var(--rule);
+  border-bottom: 2px solid var(--rule-firm);
+  border-radius: 6px 6px 2px 2px;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.field:focus {
+  outline: none;
+  background: #fff;
+  border-bottom-color: var(--bille);
+}
+
+.field::placeholder {
+  color: var(--color-ink-300);
+}
+
+/* --- Identités de siège ------------------------------------------------ */
+
+/**
+ * Les six motifs.
+ *
+ * Ce ne sont pas des décorations : ce sont la seconde clé de lecture d'un
+ * siège, après son initiale et avant sa couleur. Six teintes de feutre sur du
+ * papier crème, à trois centimètres d'écart, ne se distinguent pas pour tout le
+ * monde. Ces motifs, si — y compris en noir et blanc.
+ */
+.motif {
+  position: relative;
+  overflow: hidden;
+}
+
+.motif::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.34;
+  pointer-events: none;
+}
+
+.motif-plein::before {
+  background: none;
+}
+
+.motif-points::before {
+  background-image: radial-gradient(currentColor 1px, transparent 1.2px);
+  background-size: 5px 5px;
+}
+
+.motif-rayures::before {
+  background-image: repeating-linear-gradient(
+    45deg,
+    currentColor 0 1.5px,
+    transparent 1.5px 5px
+  );
+}
+
+.motif-quadrille::before {
+  background-image:
+    repeating-linear-gradient(0deg, currentColor 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 5px);
+}
+
+.motif-chevrons::before {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    currentColor 0 1.5px,
+    transparent 1.5px 5px
+  );
+}
+
+.motif-anneau::before {
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px currentColor;
+  opacity: 0.55;
+}
+
+/* --- Divers ------------------------------------------------------------ */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--bille);
+  outline-offset: 2px;
+}
+
+/* --- Mouvement --------------------------------------------------------- */
+
+@keyframes yams-rise {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes yams-pop {
+  0% {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+  62% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.anim-rise {
+  animation: yams-rise 300ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.anim-pop {
+  animation: yams-pop 240ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+/**
+ * Moins de mouvement, à la demande du système.
+ *
+ * On pose au lieu d'animer : les durées tombent à presque rien, mais **aucune
+ * étape n'est retirée**. L'ordre des évènements est une information — un
+ * chiffre qui apparaît sans que le dé se soit posé est incompréhensible, pas
+ * plus confortable. La file s'en charge de son côté avec `REDUCED_TEMPO`.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

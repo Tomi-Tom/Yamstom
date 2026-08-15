@@ -1,0 +1,189 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  bonusOutlook,
+  cellTone,
+  defaultLayout,
+  facePlacement,
+  faceSpin,
+  faceTallies,
+  gaugeRatio,
+  keptCount,
+  needsArming,
+  padKeep,
+  rerollCount,
+  rollLabel,
+  spinJitter,
+  toggleFace,
+  tumbleTurns,
+} from './table.js';
+
+describe('padKeep', () => {
+  it('rend toujours cinq booléens francs', () => {
+    expect(padKeep([])).toEqual([false, false, false, false, false]);
+    expect(padKeep([true])).toEqual([true, false, false, false, false]);
+    expect(padKeep([true, true, true, true, true, true])).toHaveLength(5);
+  });
+});
+
+describe('faceTallies', () => {
+  it('compte chaque face et ce qui en est gardé', () => {
+    const dice = [4, 4, 2, 6, 4];
+    const keep = [true, false, false, false, true];
+    const tallies = faceTallies(dice, keep);
+
+    expect(tallies).toHaveLength(6);
+    const quatre = tallies[3];
+    expect(quatre).toMatchObject({ face: 4, count: 3, kept: 2, all: false });
+    const deux = tallies[1];
+    expect(deux).toMatchObject({ face: 2, count: 1, kept: 0, all: false });
+    const un = tallies[0];
+    expect(un).toMatchObject({ face: 1, count: 0, all: false });
+  });
+
+  it('ne déclare « tout gardé » que pour une face présente', () => {
+    const tallies = faceTallies([3, 3], [true, true, false, false, false]);
+    expect(tallies[2]?.all).toBe(true);
+    // Une face absente n'est pas « intégralement gardée » : elle n'existe pas.
+    expect(tallies[5]?.all).toBe(false);
+  });
+});
+
+describe('toggleFace', () => {
+  const dice = [4, 4, 2, 6, 4];
+
+  it('garde toute la face quand un seul dé traîne encore dehors', () => {
+    const keep = [true, false, false, false, false];
+    expect(toggleFace(dice, keep, 4)).toEqual([true, true, false, false, true]);
+  });
+
+  it('relâche toute la face quand elle est intégralement gardée', () => {
+    const keep = [true, true, false, false, true];
+    expect(toggleFace(dice, keep, 4)).toEqual([false, false, false, false, false]);
+  });
+
+  it('ne touche jamais aux autres faces', () => {
+    const keep = [false, false, true, false, false];
+    expect(toggleFace(dice, keep, 6)).toEqual([false, false, true, true, false]);
+  });
+
+  it('ne fait rien pour une face absente du tapis', () => {
+    const keep = [true, false, false, false, false];
+    expect(toggleFace(dice, keep, 5)).toEqual(keep);
+  });
+});
+
+describe('rerollCount / keptCount', () => {
+  it('compte les dés qui partiraient', () => {
+    expect(rerollCount([1, 2, 3, 4, 5], [true, true, false, false, false])).toBe(3);
+    expect(rerollCount([], [true, true, true, true, true])).toBe(0);
+    expect(keptCount([true, false, true, false, true])).toBe(3);
+  });
+});
+
+describe('rollLabel', () => {
+  it('dit ce qui part et ce qu’il reste', () => {
+    expect(rollLabel(3, 2)).toBe('Relancer 3 dés · 2 lancers restants');
+    expect(rollLabel(1, 1)).toBe('Relancer 1 dé · 1 lancer restant');
+  });
+
+  it('explique pourquoi le bouton est éteint', () => {
+    expect(rollLabel(0, 2)).toBe('Tous les dés sont gardés');
+  });
+});
+
+describe('cellTone', () => {
+  it('sépare la case remplie de la case barrée', () => {
+    expect(cellTone(24, undefined)).toBe('ecrite');
+    expect(cellTone(0, undefined)).toBe('barree');
+  });
+
+  it('sépare l’aperçu du barrage à venir', () => {
+    expect(cellTone(undefined, 12)).toBe('apercu');
+    expect(cellTone(undefined, 0)).toBe('barrer');
+    expect(cellTone(undefined, undefined)).toBe('attente');
+  });
+
+  it('n’arme que le barrage', () => {
+    expect(needsArming(cellTone(undefined, 0))).toBe(true);
+    expect(needsArming(cellTone(undefined, 12))).toBe(false);
+    expect(needsArming(cellTone(0, undefined))).toBe(false);
+  });
+});
+
+describe('defaultLayout', () => {
+  it('garde toutes les colonnes jusqu’à quatre joueurs', () => {
+    expect(defaultLayout(4, 380)).toBe('complet');
+    expect(defaultLayout(2, 320)).toBe('complet');
+  });
+
+  it('passe au résumé à cinq ou six sur écran étroit', () => {
+    expect(defaultLayout(5, 380)).toBe('resume');
+    expect(defaultLayout(6, 899)).toBe('resume');
+  });
+
+  it('rend les colonnes dès que la place existe', () => {
+    expect(defaultLayout(6, 1200)).toBe('complet');
+  });
+});
+
+describe('gaugeRatio / bonusOutlook', () => {
+  const pace = (total: number, filled: number) => ({
+    total,
+    pace: 0,
+    filled,
+    remaining: 6 - filled,
+    threshold: 63,
+  });
+
+  it('borne la jauge', () => {
+    expect(gaugeRatio(pace(0, 0))).toBe(0);
+    expect(gaugeRatio(pace(63, 6))).toBe(1);
+    expect(gaugeRatio(pace(80, 6))).toBe(1);
+  });
+
+  it('dit ce qui manque, jamais où le chercher', () => {
+    expect(bonusOutlook(pace(41, 4), false)).toBe('22 points à trouver sur 2 cases');
+    expect(bonusOutlook(pace(62, 6), false)).toBe('Bonus manqué de 1 point');
+    expect(bonusOutlook(pace(63, 6), true)).toBe('Bonus acquis · +35 points');
+    expect(bonusOutlook(pace(70, 5), false)).toBe('Les 63 sont atteints');
+  });
+});
+
+describe('le cube', () => {
+  it('pose la face demandée : la rotation est l’inverse du placement', () => {
+    for (const value of [1, 2, 3, 4, 5, 6]) {
+      const placed = facePlacement(value);
+      const spin = faceSpin(value);
+      expect(spin).toEqual({ x: -placed.x, y: -placed.y, z: -placed.z });
+    }
+  });
+
+  it('place les faces opposées à sept, sur un seul axe chacune', () => {
+    const axes = (spin: { x: number; y: number; z: number }) =>
+      [spin.x, spin.y, spin.z].filter((angle) => angle !== 0).length;
+    for (const value of [1, 2, 3, 4, 5, 6]) {
+      expect(axes(facePlacement(value))).toBeLessThanOrEqual(1);
+    }
+    // 1/6 et 3/4 se répondent sur l'axe Y, 5/2 sur l'axe X.
+    expect(facePlacement(1).y + 180).toBe(facePlacement(6).y);
+    expect(facePlacement(3).y).toBe(-facePlacement(4).y);
+    expect(facePlacement(5).x).toBe(-facePlacement(2).x);
+  });
+
+  it('tolère une valeur aberrante plutôt que de casser le rendu', () => {
+    expect(facePlacement(0)).toEqual(facePlacement(1));
+    expect(facePlacement(99)).toEqual(facePlacement(6));
+    expect(facePlacement(Number.NaN)).toEqual(facePlacement(1));
+  });
+
+  it('donne un travers discret et un culbutage franc, reproductibles', () => {
+    for (let seed = 0; seed < 200; seed += 1) {
+      expect(Math.abs(spinJitter(seed))).toBeLessThanOrEqual(9);
+      expect(tumbleTurns(seed)).toBeGreaterThanOrEqual(2);
+      expect(tumbleTurns(seed)).toBeLessThanOrEqual(3);
+    }
+    expect(spinJitter(42)).toBe(spinJitter(42));
+    expect(tumbleTurns(42)).toBe(tumbleTurns(42));
+  });
+});

@@ -1,0 +1,432 @@
+/**
+ * Le salon : qui joue, avec quelles règles.
+ *
+ * C'est l'écran qui décide de la partie. Les huit variantes y sont écrites en
+ * toutes lettres, groupées par ce qu'elles touchent, avec une phrase disant ce
+ * qu'elles changent réellement — pas un intitulé énigmatique à cocher au
+ * hasard. L'hôte les règle ; les autres les lisent, en lecture seule mais sans
+ * rien perdre de l'explication. Arriver à une table sans savoir à quoi on joue
+ * est le meilleur moyen de se croire volé au premier coup surprenant, et au
+ * Yams les coups surprenants sont exactement ce que règlent ces huit cases.
+ */
+
+import { motion } from 'motion/react';
+import { useState, type ReactNode } from 'react';
+
+import { slotsFor, type PlayerInfo, type RoomOptions, type RoomView } from '@yamstom/engine';
+
+import { OPTION_GROUPS, seatOf, SPRING } from '../anim/tokens.js';
+import { BackToHub } from '../components/BackToHub.js';
+import { addBot, leaveTable, removeBot, startGame, updateOptions } from '../lib/actions.js';
+import { invitationLink } from '../lib/router.js';
+import { selectMe, useStore } from '../lib/store.js';
+
+export function Lobby({ room }: { room: RoomView }) {
+  const playerId = useStore((state) => state.playerId);
+  const pushNotice = useStore((state) => state.pushNotice);
+  const me = selectMe({ room, playerId });
+  const isHost = me?.isHost ?? false;
+
+  const count = room.players.length;
+  const canStart = count >= room.minPlayers && count <= room.maxPlayers;
+  const seats = Array.from({ length: room.maxPlayers }, (_, seat) => seat);
+  const cells = slotsFor(room.options).length;
+
+  const copyLink = async () => {
+    const link = invitationLink(room.code, location.origin);
+    try {
+      await navigator.clipboard.writeText(link);
+      pushNotice('Lien d’invitation copié');
+    } catch {
+      pushNotice(`Partagez le code ${room.code}`);
+    }
+  };
+
+  return (
+    <div className="desk min-h-full overflow-auto p-4 sm:p-6">
+      <motion.main
+        initial={{ y: 16, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={SPRING.panel}
+        className="relative z-10 mx-auto flex w-[min(54rem,100%)] flex-col gap-4"
+      >
+        {/* --- L'en-tête de la feuille : le code, et comment le partager --- */}
+        <header className="sheet flex flex-wrap items-center justify-between gap-4 p-5">
+          <div>
+            <p
+              className="text-[11px] font-bold tracking-[0.14em] uppercase"
+              style={{ color: 'var(--ink-lo)' }}
+            >
+              Code de la table
+            </p>
+            <p className="stamp tnum text-[2.5rem] leading-none font-bold">{room.code}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <BackToHub />
+            <button
+              type="button"
+              onClick={() => void copyLink()}
+              className="btn-quiet px-4 py-2.5 text-sm font-semibold"
+            >
+              Copier l’invitation
+            </button>
+            <button
+              type="button"
+              onClick={() => void leaveTable()}
+              className="btn-quiet px-4 py-2.5 text-sm font-semibold"
+            >
+              Quitter
+            </button>
+          </div>
+        </header>
+
+        {/* --- Les sièges --- */}
+        <section className="sheet p-5">
+          <SectionTitle
+            title="À la table"
+            aside={`${String(count)} joueur${count > 1 ? 's' : ''} sur ${String(room.maxPlayers)} · ${String(cells)} cases, donc ${String(cells)} tours`}
+          >
+            {isHost && count < room.maxPlayers && (
+              <button
+                type="button"
+                onClick={() => void addBot(count)}
+                className="btn-quiet px-3 py-1.5 text-xs font-bold"
+              >
+                + Robot
+              </button>
+            )}
+          </SectionTitle>
+
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {seats.map((seat) => (
+              <SeatRow
+                key={seat}
+                seat={seat}
+                player={room.players.find((candidate) => candidate.seat === seat)}
+                isMe={room.players.find((candidate) => candidate.seat === seat)?.id === playerId}
+                isHost={isHost}
+              />
+            ))}
+          </ul>
+
+          <p className="mt-3 text-xs" style={{ color: 'var(--ink-lo)' }}>
+            Les sièges sont attribués dans l’ordre d’arrivée, et ils fixent l’ordre de jeu
+            pour toute la partie. Un joueur qui part en cours de route est remplacé par un
+            robot : la partie des autres n’a pas à s’arrêter.
+          </p>
+        </section>
+
+        {/* --- Les huit variantes --- */}
+        <section className="sheet p-5">
+          <SectionTitle
+            title="Les règles de la maison"
+            aside={isHost ? 'vous décidez' : 'réglées par l’hôte'}
+          />
+
+          <div className="mt-4 flex flex-col gap-5">
+            {OPTION_GROUPS.map((group) => (
+              <fieldset key={group.id} className="border-0 p-0">
+                <legend className="flex items-baseline gap-2 pb-2">
+                  <span className="text-sm font-bold">{group.title}</span>
+                  <span className="text-xs" style={{ color: 'var(--ink-lo)' }}>
+                    {group.lead}
+                  </span>
+                </legend>
+                <div className="grid gap-2 lg:grid-cols-2">
+                  {group.options.map((copy) => (
+                    <VariantToggle
+                      key={copy.id}
+                      id={copy.id}
+                      label={copy.label}
+                      hint={copy.hint}
+                      options={room.options}
+                      editable={isHost}
+                    />
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+          </div>
+
+          {!isHost && (
+            <p className="mt-4 text-xs" style={{ color: 'var(--ink-lo)' }}>
+              Seul l’hôte peut modifier les variantes. Elles se figent au lancement de la
+              partie et ne bougent plus jusqu’à la fin.
+            </p>
+          )}
+        </section>
+
+        {/* --- Le réglage personnel, séparé des variantes de la table --- */}
+        <section className="sheet p-5">
+          <SectionTitle title="Votre confort" aside="ne concerne que votre écran" />
+          <div className="mt-3">
+            <DiceNumeralsToggle />
+          </div>
+        </section>
+
+        {isHost ? (
+          <button
+            type="button"
+            onClick={() => void startGame()}
+            disabled={!canStart}
+            className="btn-ink px-4 py-4 text-lg font-bold"
+          >
+            {canStart
+              ? 'Lancer la partie'
+              : `Il faut au moins ${String(room.minPlayers)} joueurs (${String(count)} sur ${String(room.maxPlayers)})`}
+          </button>
+        ) : (
+          <p className="py-3 text-center text-sm" style={{ color: 'var(--ink-mid)' }}>
+            {canStart
+              ? 'Tout est prêt — l’hôte peut lancer la partie.'
+              : `En attente de joueurs (${String(count)} sur ${String(room.maxPlayers)})`}
+          </p>
+        )}
+      </motion.main>
+    </div>
+  );
+}
+
+function SectionTitle({
+  title,
+  aside,
+  children,
+}: {
+  title: string;
+  aside?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-3 border-b pb-2" style={{ borderColor: 'var(--rule)' }}>
+      <h2 className="text-base font-bold tracking-tight">{title}</h2>
+      <span className="flex items-center gap-3">
+        {aside !== undefined && (
+          <span className="text-[11px] font-semibold" style={{ color: 'var(--ink-lo)' }}>
+            {aside}
+          </span>
+        )}
+        {children}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Une place à la table.
+ *
+ * La pastille porte les trois clés d'identité du siège d'un coup : la couleur
+ * du feutre, l'initiale, et le motif. C'est ici qu'on les apprend, avant que la
+ * partie ne s'en serve dans une grille où l'on n'aura plus le temps de lire.
+ *
+ * On ne propose pas de changer de place : le protocole déclare bien un
+ * `room:seat`, mais aucun gestionnaire ne l'écoute côté serveur. Un bouton qui
+ * expire au bout de huit secondes vaut moins que pas de bouton du tout.
+ */
+function SeatRow({
+  seat,
+  player,
+  isMe,
+  isHost,
+}: {
+  seat: number;
+  player: PlayerInfo | undefined;
+  isMe: boolean;
+  isHost: boolean;
+}) {
+  const identity = seatOf(seat);
+
+  if (player === undefined) {
+    return (
+      <li
+        className="card-sunk flex items-center gap-3 px-3 py-2.5 text-sm"
+        style={{ color: 'var(--ink-lo)' }}
+      >
+        <span
+          className="grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold"
+          style={{ border: `1px dashed ${identity.color}`, color: identity.color, opacity: 0.6 }}
+          aria-hidden="true"
+        >
+          {identity.mark}
+        </span>
+        Place libre
+      </li>
+    );
+  }
+
+  return (
+    <motion.li
+      layout
+      transition={SPRING.badge}
+      className="card flex items-center gap-3 px-3 py-2.5"
+      style={{
+        background: isMe ? identity.wash : undefined,
+        boxShadow: isMe ? `inset 0 0 0 2px ${identity.color}` : undefined,
+      }}
+    >
+      <span
+        className={`motif motif-${identity.motif} grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold`}
+        style={{ background: identity.color, color: identity.ink }}
+      >
+        <span className="relative z-10">{identity.mark}</span>
+      </span>
+
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm font-bold">
+          {player.name}
+          {isMe && <span style={{ color: 'var(--ink-lo)' }}> (vous)</span>}
+        </span>
+        <span className="text-[11px] font-semibold" style={{ color: identity.shade }}>
+          {identity.name} · siège {seat + 1}
+        </span>
+      </span>
+
+      <span className="flex shrink-0 items-center gap-1.5">
+        {player.isHost && <Badge tone="ink">Hôte</Badge>}
+        {player.isBot && <Badge tone="mute">Robot</Badge>}
+        {player.standIn && <Badge tone="alert">Remplacé</Badge>}
+        {!player.connected && !player.isBot && <Badge tone="alert">Absent</Badge>}
+        {player.isBot && isHost && (
+          <button
+            type="button"
+            onClick={() => void removeBot(seat)}
+            className="grid size-6 place-items-center rounded-full text-sm transition hover:brightness-95"
+            style={{ background: 'var(--color-paper-200)', color: 'var(--ink-mid)' }}
+          >
+            <span aria-hidden="true">×</span>
+            <span className="sr-only">Retirer le robot {player.name}</span>
+          </button>
+        )}
+      </span>
+    </motion.li>
+  );
+}
+
+function Badge({ tone, children }: { tone: 'ink' | 'mute' | 'alert'; children: ReactNode }) {
+  const color =
+    tone === 'ink' ? 'var(--bille)' : tone === 'alert' ? 'var(--crayon)' : 'var(--ink-lo)';
+  return (
+    <span
+      className="rounded px-1.5 py-0.5 text-[10px] font-bold tracking-[0.06em] uppercase"
+      style={{ color, background: 'rgb(255 253 247 / 0.9)', border: '1px solid var(--rule)' }}
+    >
+      {children}
+    </span>
+  );
+}
+
+/**
+ * Une variante, sa phrase d'explication, et son interrupteur.
+ *
+ * Les huit sont indépendantes : aucune n'en exclut une autre, donc aucune n'est
+ * jamais grisée pour cause d'incompatibilité. Le seul motif de grisage est
+ * « vous n'êtes pas l'hôte », et il est dit en toutes lettres au bas de la
+ * section plutôt que répété huit fois.
+ */
+function VariantToggle({
+  id,
+  label,
+  hint,
+  options,
+  editable,
+}: {
+  id: keyof RoomOptions;
+  label: string;
+  hint: string;
+  options: RoomOptions;
+  editable: boolean;
+}) {
+  const checked = options[id];
+
+  return (
+    <label
+      className="flex gap-3 rounded-lg p-3 transition"
+      style={{
+        cursor: editable ? 'pointer' : 'default',
+        background: checked ? 'rgb(47 107 79 / 0.08)' : 'rgb(255 253 247 / 0.6)',
+        boxShadow: checked
+          ? 'inset 0 0 0 1px rgb(47 107 79 / 0.4)'
+          : 'inset 0 0 0 1px var(--rule)',
+        opacity: editable ? 1 : 0.86,
+      }}
+    >
+      <input
+        type="checkbox"
+        className="sr-only"
+        checked={checked}
+        disabled={!editable}
+        onChange={() => {
+          if (!editable) return;
+          void updateOptions({ ...options, [id]: !checked });
+        }}
+        aria-describedby={`${id}-hint`}
+      />
+
+      <Switch checked={checked} muted={!editable} />
+
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-sm font-bold">{label}</span>
+        <span id={`${id}-hint`} className="text-xs leading-snug" style={{ color: 'var(--ink-mid)' }}>
+          {hint}
+        </span>
+      </span>
+    </label>
+  );
+}
+
+/**
+ * Le réglage personnel : des chiffres sur les dés, en plus des constellations.
+ *
+ * Il est délibérément hors de la section des variantes, et signalé comme tel :
+ * cocher une variante change la partie de tout le monde, cocher celui-ci ne
+ * change que son propre écran. Confondre les deux ferait croire à l'hôte qu'il
+ * impose quelque chose, et aux invités qu'ils n'ont pas le droit d'y toucher.
+ */
+function DiceNumeralsToggle() {
+  const value = useStore((state) => state.diceNumerals);
+  const setValue = useStore((state) => state.setDiceNumerals);
+
+  return (
+    <label className="flex cursor-pointer gap-3 rounded-lg p-3" style={{ boxShadow: 'inset 0 0 0 1px var(--rule)' }}>
+      <input
+        type="checkbox"
+        className="sr-only"
+        checked={value}
+        onChange={() => setValue(!value)}
+        aria-describedby="numerals-hint"
+      />
+      <Switch checked={value} muted={false} />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-sm font-bold">Chiffres sur les dés</span>
+        <span id="numerals-hint" className="text-xs leading-snug" style={{ color: 'var(--ink-mid)' }}>
+          Surimprime la valeur au centre du dé, en plus des points. Le réglage est mémorisé
+          sur cette machine et ne concerne personne d’autre.
+        </span>
+      </span>
+    </label>
+  );
+}
+
+/** Interrupteur : une glissière creusée dans le papier, un jeton qui coulisse. */
+function Switch({ checked, muted }: { checked: boolean; muted: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="relative mt-0.5 block h-6 w-11 shrink-0 rounded-full transition-colors"
+      style={{
+        background: checked ? 'var(--feutre)' : 'var(--color-paper-300)',
+        boxShadow: 'inset 0 1px 3px rgb(60 44 20 / 0.3)',
+        filter: muted ? 'saturate(0.4)' : undefined,
+      }}
+    >
+      <motion.span
+        className="absolute top-0.5 size-5 rounded-full"
+        style={{
+          background: '#fffdf7',
+          boxShadow: '0 1px 2px rgb(60 44 20 / 0.4)',
+        }}
+        animate={{ left: checked ? 22 : 2 }}
+        transition={SPRING.toggle}
+      />
+    </span>
+  );
+}

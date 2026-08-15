@@ -1,0 +1,352 @@
+/**
+ * Le dé : un cube en transformations CSS, sans WebGL et sans physique.
+ *
+ * Le choix n'est pas économique, il est arithmétique. Cinq dés, jusqu'à trois
+ * lancers, jusqu'à six joueurs : 234 jets dans une partie. À 1,16 s le jet — la
+ * durée d'une simulation physique honnête — cela ferait quatre minutes et demie
+ * passées à regarder rouler, sur une partie qu'on veut tenir en douze. À 450 ms,
+ * une minute quarante, découpée en éclats d'une demi-seconde.
+ *
+ * L'autre avantage est décisif : la rotation finale du cube est l'**inverse
+ * exacte** du placement de la face demandée (`faceSpin` dans `lib/table.ts`).
+ * Le dé ne s'arrête donc pas sur une valeur, il est posé dessus. Le moteur a
+ * tiré (R132), le cube montre — il ne peut pas montrer autre chose.
+ *
+ * Direction artistique : ce sont des dés de famille, pas des dés de casino.
+ * Ivoire jauni, angles adoucis, points d'encre noire un peu creusés. Le dé gardé
+ * s'enfonce dans le papier et laisse une empreinte ; les autres flottent au-
+ * dessus avec une ombre courte.
+ */
+
+.dice-table {
+  /*
+   * Le cube fait 46 à 52 px, le bouton qui l'entoure 60 à 68 : la cible de 56 px
+   * est un plancher d'accessibilité, et c'est le **bouton** qui doit l'atteindre,
+   * pas le dessin. Les cinq dés doivent par ailleurs tenir sur une seule ligne —
+   * un tapis qui se replie en deux rangées casse la lecture des positions, que
+   * R23 promet stables.
+   */
+  --die: clamp(44px, 12vmin, 48px);
+  --half: calc(var(--die) / 2);
+
+  --dice-face: #fbf6ea;
+  --dice-face-shade: #ded0b4;
+  --dice-ink: #221d17;
+  --keep-ink: #24406f;
+}
+
+/* --- Le bouton : le dé EST le bouton ----------------------------------- */
+
+.die-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* Le trois-quarts élargit le cube projeté d'environ un quart : la boîte du
+     bouton l'anticipe, sinon deux dés voisins se chevauchent. */
+  width: calc(var(--die) * 1.3);
+  height: calc(var(--die) * 1.52);
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 16px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/**
+ * L'empreinte laissée dans le papier par un dé gardé.
+ *
+ * Première des trois marques redondantes de l'état gardé — avec le liseré et la
+ * pastille. Une seule ne suffirait pas : l'enfoncement se perd sur un écran mat,
+ * le liseré se perd pour qui distingue mal les teintes, la pastille se perd sur
+ * un petit écran. Les trois ensemble tiennent.
+ */
+.die-slot {
+  position: absolute;
+  inset: 5px;
+  border-radius: 14px;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.die-btn[aria-checked='true'] .die-slot {
+  opacity: 1;
+  background: rgb(60 44 20 / 0.09);
+  box-shadow:
+    inset 0 2px 5px rgb(60 44 20 / 0.3),
+    inset 0 0 0 2px var(--keep-ink);
+}
+
+/* --- Le cube ------------------------------------------------------------ */
+
+/*
+ * `display: block` n'est pas décoratif ici : `transform`, `transform-style` et
+ * `perspective` ne s'appliquent pas à une boîte en ligne. Un `span` laissé en
+ * ligne aplatit silencieusement le contexte 3D, et les six faces se peignent
+ * l'une sur l'autre — le dé montre alors toujours la même valeur.
+ */
+.die-3d {
+  display: block;
+  perspective: 760px;
+  transform: translateY(-3px);
+  transition: transform 170ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.die-btn[aria-checked='true'] .die-3d {
+  transform: translateY(4px) scale(0.93);
+}
+
+.die-btn:not(:disabled):hover .die-3d {
+  transform: translateY(-5px);
+}
+
+.die-btn[aria-checked='true']:not(:disabled):hover .die-3d {
+  transform: translateY(3px) scale(0.94);
+}
+
+.die-btn:not(:disabled):active .die-3d {
+  transition-duration: 70ms;
+  transform: translateY(2px) scale(0.96);
+}
+
+/** Un léger trois-quarts : un cube vu strictement de face n'est qu'un carré. */
+.die-tilt {
+  display: block;
+  transform: rotateX(-13deg) rotateY(-14deg);
+  transform-style: preserve-3d;
+}
+
+/**
+ * L'ombre au sol, en élément séparé plutôt qu'en `filter` sur le cube.
+ *
+ * Un `filter` fait de l'élément un groupe : il force `transform-style: flat` sur
+ * sa descendance et écrase le cube en une image plate. C'est exactement ce qu'on
+ * ne veut pas ici. L'ombre vit donc à côté, dans le plan du papier — ce qui est
+ * de toute façon plus juste : c'est le dé qui projette sur la feuille.
+ */
+.die-shadow {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  width: calc(var(--die) * 0.86);
+  height: calc(var(--die) * 0.2);
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgb(60 44 20 / 0.4), transparent 78%);
+  transition: opacity 170ms ease, width 170ms ease;
+  pointer-events: none;
+}
+
+.die-btn[aria-checked='true'] .die-shadow {
+  opacity: 0.45;
+  width: calc(var(--die) * 0.7);
+}
+
+.die-cube {
+  position: relative;
+  display: block;
+  width: var(--die);
+  height: var(--die);
+  transform-style: preserve-3d;
+  /*
+   * Le travers vient EN PREMIER, donc autour de l'axe du regard : il incline le
+   * dé posé sans jamais déplacer la face présentée. Appliqué après les deux
+   * autres rotations, il ferait pivoter le cube autour d'un axe local et
+   * sortirait la face du champ.
+   */
+  transform: rotateZ(var(--jitter, 0deg)) rotateX(var(--spin-x, 0deg))
+    rotateY(var(--spin-y, 0deg));
+}
+
+.die-cube.is-tumbling {
+  animation: yams-tumble var(--tumble-ms, 450ms) var(--tumble-delay, 0ms)
+    cubic-bezier(0.2, 0.72, 0.26, 1) both;
+}
+
+/**
+ * Le culbutage optimiste : le dé part au clic, avant la réponse du serveur.
+ *
+ * On ne tire aucune valeur de ce côté (R132) — le cube tourne, c'est tout. Dès
+ * que `rollId` change, il se pose sur ce que le moteur a tiré.
+ */
+.die-cube.is-spinning {
+  animation: yams-spin 560ms linear infinite;
+}
+
+@keyframes yams-tumble {
+  from {
+    transform: rotateZ(calc(var(--jitter, 0deg) + var(--turns, 2) * 360deg))
+      rotateX(calc(var(--spin-x, 0deg) + var(--turns, 2) * 360deg))
+      rotateY(calc(var(--spin-y, 0deg) - var(--turns, 2) * 360deg));
+  }
+  to {
+    transform: rotateZ(var(--jitter, 0deg)) rotateX(var(--spin-x, 0deg))
+      rotateY(var(--spin-y, 0deg));
+  }
+}
+
+@keyframes yams-spin {
+  from {
+    transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+  }
+  to {
+    transform: rotateX(360deg) rotateY(-360deg) rotateZ(180deg);
+  }
+}
+
+/* --- Les six faces ------------------------------------------------------ */
+
+.die-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 13%;
+  gap: 5%;
+  border-radius: 18%;
+  background:
+    radial-gradient(115% 115% at 26% 18%, rgb(255 255 255 / 0.85) 0%, transparent 52%),
+    linear-gradient(158deg, var(--dice-face) 0%, var(--dice-face-shade) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgb(90 70 38 / 0.28),
+    inset 0 -7px 12px rgb(120 96 52 / 0.3);
+  backface-visibility: hidden;
+}
+
+.die-face-1 {
+  transform: translateZ(var(--half));
+}
+.die-face-6 {
+  transform: rotateY(180deg) translateZ(var(--half));
+}
+.die-face-3 {
+  transform: rotateY(90deg) translateZ(var(--half));
+}
+.die-face-4 {
+  transform: rotateY(-90deg) translateZ(var(--half));
+}
+.die-face-5 {
+  transform: rotateX(90deg) translateZ(var(--half));
+}
+.die-face-2 {
+  transform: rotateX(-90deg) translateZ(var(--half));
+}
+
+/** Un point creusé dans l'ivoire : sombre au fond, clair sur le bord haut. */
+.die-pip {
+  border-radius: 9999px;
+  background: radial-gradient(120% 120% at 36% 30%, #4b4137 0%, var(--dice-ink) 58%, #000 130%);
+  box-shadow:
+    inset 0 -1px 1px rgb(255 255 255 / 0.28),
+    0 0 0 0.5px rgb(0 0 0 / 0.3);
+}
+
+.die-pip.is-empty {
+  background: none;
+  box-shadow: none;
+}
+
+/**
+ * Le chiffre surimprimé, préférence locale du joueur.
+ *
+ * Une constellation de six points à 58 px, pour qui a une vision basse, se
+ * confond avec un cinq. Le chiffre se pose donc par-dessus, cerné d'un halo
+ * couleur ivoire pour rester lisible sur les points qu'il recouvre.
+ */
+.die-numeral {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: calc(var(--die) * 0.46);
+  line-height: 1;
+  color: var(--dice-ink);
+  text-shadow:
+    0 0 3px var(--dice-face),
+    0 0 5px var(--dice-face),
+    0 0 8px var(--dice-face);
+  pointer-events: none;
+}
+
+/* --- La pastille de garde ----------------------------------------------- */
+
+.die-pastille {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  color: #fdfaf3;
+  background: var(--keep-ink);
+  box-shadow: 0 1px 2px rgb(60 44 20 / 0.4);
+  transform: scale(0.4);
+  opacity: 0;
+  transition:
+    transform 150ms cubic-bezier(0.2, 0.9, 0.3, 1.3),
+    opacity 120ms ease;
+}
+
+.die-btn[aria-checked='true'] .die-pastille {
+  transform: scale(1);
+  opacity: 1;
+}
+
+/* --- Le dé en attente ---------------------------------------------------- */
+
+/** Avant le premier lancer du tour : la place du dé, sans le dé. */
+.die-ghost {
+  width: var(--die);
+  height: var(--die);
+  border-radius: 18%;
+  border: 2px dashed var(--rule-firm);
+  opacity: 0.55;
+}
+
+/* --- Le compteur de face -------------------------------------------------- */
+
+.face-mini {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  width: 17px;
+  height: 17px;
+  gap: 1px;
+}
+
+.face-mini span {
+  border-radius: 9999px;
+  background: currentColor;
+}
+
+.face-mini span.is-empty {
+  background: none;
+}
+
+/* --- Moins de mouvement --------------------------------------------------- */
+
+/**
+ * On pose au lieu d'animer : la feuille principale écrase déjà les durées, on
+ * désarme ici le culbutage infini, qui tournerait à 0,01 ms et clignoterait.
+ * Aucune étape n'est retirée — l'ordre des évènements est une information.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .die-cube.is-spinning,
+  .die-cube.is-tumbling {
+    animation: none;
+  }
+
+  .die-3d,
+  .die-slot,
+  .die-pastille {
+    transition: none;
+  }
+}

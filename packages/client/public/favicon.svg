@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Yamstom">
+  <!-- Une feuille de score et un dé posé dessus. À 16 px il ne reste que le dé
+       sur du papier crème, et c'est exactement ce qu'est le jeu. -->
+  <defs>
+    <linearGradient id="feuille" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdfaf3" />
+      <stop offset="1" stop-color="#efe6d3" />
+    </linearGradient>
+    <linearGradient id="de" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#fffdf8" />
+      <stop offset="1" stop-color="#e2d5bb" />
+    </linearGradient>
+  </defs>
+
+  <rect width="64" height="64" rx="10" fill="url(#feuille)" />
+  <rect x="0.5" y="0.5" width="63" height="63" rx="9.5" fill="none" stroke="#cdbb98" />
+
+  <!-- La marge rouge du cahier. -->
+  <path d="M11 4 V60" stroke="#b4342a" stroke-opacity="0.55" stroke-width="2" />
+
+  <!-- La réglure, et les deux filets d'un tableau de score. -->
+  <g stroke="#241f19" stroke-opacity="0.16" stroke-width="1.6">
+    <path d="M16 15 H56" />
+    <path d="M16 25 H56" />
+    <path d="M16 35 H56" />
+    <path d="M16 45 H56" />
+  </g>
+  <path d="M40 8 V60" stroke="#241f19" stroke-opacity="0.2" stroke-width="1.6" />
+
+  <!-- Le dé, posé de travers sur la feuille : cinq. -->
+  <g transform="rotate(-8 38 42)">
+    <rect x="24" y="28" width="30" height="30" rx="6" fill="url(#de)" stroke="#b09b74" stroke-width="1.6" />
+    <g fill="#241f19">
+      <circle cx="32" cy="36" r="2.9" />
+      <circle cx="46" cy="36" r="2.9" />
+      <circle cx="39" cy="43" r="2.9" />
+      <circle cx="32" cy="50" r="2.9" />
+      <circle cx="46" cy="50" r="2.9" />
+    </g>
+  </g>
+</svg>

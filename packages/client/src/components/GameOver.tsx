@@ -1,0 +1,144 @@
+/**
+ * La fin de partie.
+ *
+ * Elle ne recouvre rien. Au Yams, le classement final ne se comprend qu'en
+ * regardant les grilles : c'est là qu'on voit le Yams raté, le bonus décroché de
+ * deux points, la chance sacrifiée au troisième tour. Un panneau plein écran qui
+ * annonce un vainqueur et masque les treize lignes qui l'expliquent supprime la
+ * seule conversation qui suit une partie. Le classement prend donc la place de
+ * la scène de dés — qui n'a plus rien à montrer — et la grille reste dessous.
+ *
+ * La revanche est réservée à l'hôte, parce que le serveur en décide ainsi : un
+ * bouton offert à tous expirerait au bout de huit secondes chez les autres.
+ * Elle ramène la table au salon, où les variantes redeviennent modifiables.
+ */
+
+import { motion } from 'motion/react';
+import type { JSX } from 'react';
+
+import type { GameView, RoomView, Sheet } from '@yamstom/engine';
+
+import { seatOf, SPRING } from '../anim/tokens.js';
+import { leaveTable, rematch } from '../lib/actions.js';
+import { nameAtSeat, shownSheetOf, upperPace } from '../lib/store.js';
+import { totalsOfSheet } from './ScoreGrid.js';
+
+export interface GameOverProps {
+  game: GameView;
+  room: RoomView;
+  shownSheets: readonly Sheet[];
+  isHost: boolean;
+}
+
+export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JSX.Element {
+  const winners = new Set(game.winners);
+
+  const ranking = game.players
+    .map((player) => {
+      const sheet = shownSheetOf(shownSheets, player.seat);
+      return {
+        seat: player.seat,
+        identity: seatOf(player.seat),
+        name: nameAtSeat(room, player.seat),
+        totals: totalsOfSheet(sheet, game.slots, game.options, player.extraYams),
+        pace: upperPace(sheet),
+        won: winners.has(player.seat),
+      };
+    })
+    .sort((a, b) => b.totals.total - a.totals.total || a.seat - b.seat);
+
+  const shared = game.winners.length > 1;
+  const names = game.winners.map((seat) => nameAtSeat(room, seat));
+  const headline = shared
+    ? `Victoire partagée : ${names.join(' et ')}`
+    : `${names[0] ?? '—'} l’emporte`;
+
+  return (
+    <motion.section
+      initial={{ y: 14, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={SPRING.panel}
+      aria-label="Fin de partie"
+      className="card flex flex-col gap-3 p-4"
+      style={{ boxShadow: 'inset 0 0 0 2px var(--or), var(--lift-2)' }}
+    >
+      <header className="flex flex-col gap-0.5">
+        <span
+          className="text-[11px] font-bold tracking-[0.14em] uppercase"
+          style={{ color: 'var(--or)' }}
+        >
+          Grille pleine · {game.turns} tours
+        </span>
+        <h2 className="text-lg leading-tight font-bold">{headline}</h2>
+      </header>
+
+      <ol className="flex flex-col gap-1">
+        {ranking.map((entry, rank) => (
+          <li
+            key={entry.seat}
+            className="flex items-center gap-2 rounded-lg px-2 py-1.5"
+            style={{
+              background: entry.won ? 'rgb(169 129 47 / 0.12)' : 'rgb(255 253 247 / 0.65)',
+              boxShadow: entry.won
+                ? 'inset 0 0 0 1px rgb(169 129 47 / 0.5)'
+                : 'inset 0 0 0 1px var(--rule)',
+            }}
+          >
+            <span className="tnum w-4 text-xs font-bold" style={{ color: 'var(--ink-lo)' }}>
+              {rank + 1}
+            </span>
+            <span
+              className={`motif motif-${entry.identity.motif} grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-bold`}
+              style={{ background: entry.identity.color, color: entry.identity.ink }}
+            >
+              <span className="relative z-10">{entry.identity.mark}</span>
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col leading-tight">
+              <span className="truncate text-sm font-bold" style={{ color: entry.identity.shade }}>
+                {entry.name}
+              </span>
+              <span className="tnum text-[10px]" style={{ color: 'var(--ink-lo)' }}>
+                haut {entry.totals.upper}
+                {entry.totals.bonus > 0 ? ` +${entry.totals.bonus}` : ''} · bas{' '}
+                {entry.totals.lower}
+                {entry.totals.extra > 0 ? ` · yams +${entry.totals.extra}` : ''}
+              </span>
+            </span>
+            <span className="tnum text-base font-bold" style={{ color: entry.identity.shade }}>
+              {entry.totals.total}
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      {game.options.departageEgalites && shared && (
+        <p className="text-[11px]" style={{ color: 'var(--ink-lo)' }}>
+          Le départage n’a pas suffi à séparer ces grilles.
+        </p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {isHost ? (
+          <button
+            type="button"
+            onClick={() => void rematch()}
+            className="btn-ink flex-1 px-4 py-3 text-sm font-bold"
+          >
+            Revanche
+          </button>
+        ) : (
+          <p className="flex-1 py-3 text-center text-sm" style={{ color: 'var(--ink-mid)' }}>
+            L’hôte peut relancer une partie.
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={() => void leaveTable()}
+          className="btn-quiet px-4 py-3 text-sm font-semibold"
+        >
+          Quitter
+        </button>
+      </div>
+    </motion.section>
+  );
+}
