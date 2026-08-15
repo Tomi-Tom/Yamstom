@@ -17,7 +17,7 @@
  * motif. Une couleur seule est un siège invisible pour une partie des joueurs.
  */
 
-import type { JSX } from 'react';
+import { useEffect, useRef, type JSX } from 'react';
 
 import type { GameView, RoomView, Sheet, Slot } from '@yamstom/engine';
 
@@ -48,6 +48,19 @@ export function SeatBar({
 }: SeatBarProps): JSX.Element {
   const urgent = remaining !== null && remaining <= URGENT_MS;
 
+  /**
+   * La bande suit la main.
+   *
+   * À six joueurs sur un téléphone, les six cartes ne tiennent pas : la bande
+   * défile. Sans cela, le siège actif — celui qui porte la minuterie, donc le
+   * seul qu'on ait besoin de voir — sortait de l'écran dès le troisième joueur,
+   * et rien n'indiquait qu'il fallait faire glisser la bande pour le retrouver.
+   */
+  const activeRef = useRef<HTMLLIElement | null>(null);
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [game.current, game.over]);
+
   return (
     <div className="flex flex-col gap-2">
       <ul className="flex gap-2 overflow-x-auto pb-1">
@@ -67,6 +80,7 @@ export function SeatBar({
           return (
             <li
               key={seat}
+              ref={active ? activeRef : undefined}
               className="card relative flex shrink-0 items-center gap-2 overflow-hidden px-2.5 py-1.5"
               style={{
                 background: active ? identity.wash : 'rgb(255 253 247 / 0.6)',

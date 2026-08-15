@@ -97,8 +97,34 @@ export const addBot = (seat: number) =>
 export const removeBot = (seat: number) =>
   run(() => request<'room:remove-bot', null>('room:remove-bot', { seat }));
 
-export const updateOptions = (options: RoomOptions) =>
-  run(() => request<'room:options', null>('room:options', { options }));
+/**
+ * Nombre d'envois d'options encore en vol, et l'intention la plus récente.
+ *
+ * Les variantes s'envoient en entier, pas par différence. Tant que l'écran
+ * partait de `room.options`, qui n'est mis à jour qu'au retour du serveur,
+ * cocher deux cases coup sur coup envoyait le second état calculé sur l'ancien :
+ * la première coche disparaissait de l'écran une demi-seconde plus tard, sans
+ * rien pour l'expliquer. On empile donc les intentions localement.
+ */
+let optionsInFlight = 0;
+let optionsDraft: RoomOptions | null = null;
+
+export async function updateOptions(patch: Partial<RoomOptions>): Promise<void> {
+  const base = optionsDraft ?? useStore.getState().room?.options;
+  if (base === undefined) return;
+  const options: RoomOptions = { ...base, ...patch };
+
+  optionsDraft = options;
+  optionsInFlight += 1;
+  try {
+    await run(() => request<'room:options', null>('room:options', { options }));
+  } finally {
+    optionsInFlight -= 1;
+    // Le brouillon ne vaut que tant qu'un envoi est en vol : au repos, la
+    // vérité est celle du serveur, y compris s'il a refusé nos options.
+    if (optionsInFlight === 0) optionsDraft = null;
+  }
+}
 
 export const startGame = () => run(() => request<'room:start', null>('room:start', {}));
 
@@ -153,18 +179,42 @@ let autoRolled: string | null = null;
  * clics vides par partie, chacun avec son aller-retour réseau. Le supprimer est
  * le gain le plus élevé pour le coût le plus faible de tout cet écran.
  *
- * Rend `true` si un lancer a effectivement été demandé.
+ * Ce qu'un automatisme coûte, c'est le recours. Quand le joueur lance lui-même
+ * et que le réseau tombe, il reclique. Ici, personne ne reclique : la table
+ * reste à zéro dé, sans bouton, jusqu'à ce que le minuteur du serveur inscrive
+ * une case à sa place. On efface donc l'empreinte dès que l'envoi échoue, et on
+ * le dit au magasin pour que la table sorte un bouton de secours.
+ *
+ * Rend `true` si le lancer est parti.
  */
-export function autoFirstRoll(game: GameView | null): boolean {
+export async function autoFirstRoll(game: GameView | null): Promise<boolean> {
   if (game === null || game.over || !game.myTurn || game.rolls !== 0) return false;
   const key = `${String(game.seat)}:${String(game.turn)}`;
   if (autoRolled === key) return false;
   autoRolled = key;
-  void roll(FIRST_ROLL);
-  return true;
+
+  const result = await roll(FIRST_ROLL);
+  if (result !== undefined) {
+    useStore.getState().setFirstRollStuck(false);
+    return true;
+  }
+
+  // Rien n'est parti. Une autre passe de l'effet doit pouvoir réessayer, et
+  // `runOnce` rend aussi `undefined` quand une action est déjà en vol : dans les
+  // deux cas, garder l'empreinte condamnerait le tour.
+  if (autoRolled === key) autoRolled = null;
+  useStore.getState().setFirstRollStuck(true);
+  return false;
+}
+
+/** Le lancer de secours, celui que le joueur demande à la main. */
+export async function manualFirstRoll(): Promise<void> {
+  const result = await roll(FIRST_ROLL);
+  if (result !== undefined) useStore.getState().setFirstRollStuck(false);
 }
 
 /** Oublie le premier lancer déjà parti : nouvelle partie, nouvelle table. */
 export function forgetAutoRoll(): void {
   autoRolled = null;
+  useStore.getState().setFirstRollStuck(false);
 }

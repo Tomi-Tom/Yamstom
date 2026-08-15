@@ -93,6 +93,13 @@ interface StoreState {
   beat: BeatView | null;
   /** Vrai tant que l'affichage n'a pas rattrapé le serveur : on neutralise les actions. */
   syncing: boolean;
+  /**
+   * Le premier lancer automatique n'est pas parti.
+   *
+   * Sans dé sur la table, la scène ne montre aucun bouton : c'est ce drapeau
+   * qui en fait apparaître un, faute de quoi le tour n'a plus de recours.
+   */
+  firstRollStuck: boolean;
   /** `serverNow - Date.now()` au moment de l'ancrage. `null` avant le premier `sync`. */
   clockOffset: number | null;
 
@@ -113,6 +120,7 @@ interface StoreState {
   setConnected: (connected: boolean) => void;
   setPlayerId: (playerId: string | null) => void;
   setSyncing: (syncing: boolean) => void;
+  setFirstRollStuck: (stuck: boolean) => void;
   setDiceNumerals: (value: boolean) => void;
   pushNotice: (message: string, tone?: 'info' | 'error') => void;
   dismissNotice: (id: number) => void;
@@ -166,6 +174,7 @@ export const useStore = create<StoreState>((set) => ({
 
   beat: null,
   syncing: false,
+  firstRollStuck: false,
   clockOffset: null,
 
   notices: [],
@@ -177,6 +186,7 @@ export const useStore = create<StoreState>((set) => ({
   setConnected: (connected) => set({ connected }),
   setPlayerId: (playerId) => set({ playerId }),
   setSyncing: (syncing) => set({ syncing }),
+  setFirstRollStuck: (firstRollStuck) => set({ firstRollStuck }),
 
   setDiceNumerals: (value) => {
     saveDiceNumerals(value);
@@ -272,6 +282,7 @@ export const useStore = create<StoreState>((set) => ({
       shownSheets: [],
       beat: null,
       syncing: false,
+      firstRollStuck: false,
       announcements: [],
       live: null,
     }),

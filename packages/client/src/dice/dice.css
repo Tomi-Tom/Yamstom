@@ -109,6 +109,32 @@
   transform: translateY(2px) scale(0.96);
 }
 
+/**
+ * Le dé qui ne répond plus.
+ *
+ * Après le troisième lancer, ou pendant le tour d'un autre, les dés sont
+ * inertes. Ils avaient pourtant exactement l'aspect d'un dé cliquable : le
+ * joueur touchait, rien ne se passait, et il en concluait que le jeu avait
+ * planté. Un dé qui ne se prend plus se pose sur la table, perd son élévation
+ * et son ombre portée. Le relief est ce qui disait « prends-moi ».
+ */
+.die-btn:disabled {
+  cursor: default;
+}
+
+.die-btn:disabled .die-3d {
+  transform: translateY(1px) scale(0.97);
+}
+
+.die-btn[aria-checked='true']:disabled .die-3d {
+  transform: translateY(4px) scale(0.92);
+}
+
+.die-btn:disabled .die-shadow {
+  opacity: 0.3;
+  width: calc(var(--die) * 0.66);
+}
+
 /** Un léger trois-quarts : un cube vu strictement de face n'est qu'un carré. */
 .die-tilt {
   display: block;

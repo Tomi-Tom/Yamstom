@@ -19,6 +19,15 @@ export interface PlayerView {
   extraYams: number;
   total: number;
   complete: boolean;
+  /**
+   * Quatrièmes lancers restants (R150).
+   *
+   * Le client l'inférait des évènements qu'il avait vus passer, ce qui tenait
+   * tant qu'il ne rechargeait pas la page : après un rechargement, il n'avait
+   * rien vu et reproposait un jeton déjà dépensé. Rien n'est caché dans ce jeu
+   * (R5), la vue peut donc simplement le dire.
+   */
+  mulligans: number;
 }
 
 export interface GameView {
@@ -62,6 +71,7 @@ export function viewFor(state: GameState, seat: number): GameView {
       upper: upperTotal(player.sheet),
       upperBonus: player.upperBonus,
       extraYams: player.extraYams,
+      mulligans: player.mulligans,
       total: totals[index] ?? 0,
       complete: emptySlots(player.sheet, options).length === 0,
     })),

@@ -11,7 +11,8 @@
  * — **Le premier lancer n'est pas ici.** `App.tsx` l'envoie tout seul dès que
  *   c'est notre tour, parce que R20 interdit de garder quoi que ce soit au
  *   premier lancer : ce clic ne porte aucune décision. On affiche « les dés
- *   partent… » et l'on attend, sans bouton.
+ *   partent… » et l'on attend, sans bouton — sauf si l'envoi a échoué, auquel
+ *   cas un bouton de secours apparaît, seul recours d'un geste automatique.
  *
  * — **Optimisme sur le geste, jamais sur la valeur.** Au clic, les cubes partent
  *   en culbutage local, avant la réponse du serveur — le jeu répond en
@@ -25,13 +26,13 @@
  *   le jeu ne répond plus.
  */
 
-import { useCallback, useEffect, useState, type JSX } from 'react';
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 
 import { DICE_COUNT } from '@yamstom/engine';
 import type { GameView } from '@yamstom/engine';
 
 import { seatOf } from '../anim/tokens.js';
-import { roll } from '../lib/actions.js';
+import { manualFirstRoll, roll } from '../lib/actions.js';
 import { THROW_MS } from '../lib/queue.js';
 import { useStore } from '../lib/store.js';
 import { padKeep, rerollCount, rollLabel, toggleFace } from '../lib/table.js';
@@ -54,12 +55,7 @@ export interface DiceSceneProps {
   game: GameView;
   /** Nom du siège qui a la main, déjà résolu par la table. */
   activeName: string;
-  /**
-   * Le quatrième lancer semble encore disponible.
-   *
-   * « Semble » : `PlayerView` n'expose pas `mulligans`, le client ne peut que
-   * l'inférer des évènements qu'il a vus passer. Voir la note de rendu.
-   */
+  /** Le quatrième lancer est encore disponible, d'après la vue du moteur. */
   mulliganLeft: boolean;
   /** Phrase de l'armement en cours, qui prend la place de « Choisissez une case ». */
   armedNotice: string | null;
@@ -76,6 +72,7 @@ export function DiceScene({
   const rollingSeat = useStore((state) => state.rollingSeat);
   const rollId = useStore((state) => state.rollId);
   const syncing = useStore((state) => state.syncing);
+  const firstRollStuck = useStore((state) => state.firstRollStuck);
   const numerals = useStore((state) => state.diceNumerals);
 
   const [keep, setKeep] = useState<boolean[]>(() => padKeep(shownKept));
@@ -149,6 +146,13 @@ export function DiceScene({
     return () => window.removeEventListener('keydown', onKey);
   }, [guardOpen, onToggleFace]);
 
+  const barRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (document.activeElement !== document.body) return;
+    barRef.current?.focus({ preventScroll: true });
+  }, [game.rolls, game.myTurn]);
+
   const identity = seatOf(rollingSeat ?? game.current);
 
   return (
@@ -207,6 +211,14 @@ export function DiceScene({
         onToggleFace={onToggleFace}
       />
 
+      {/*
+        La barre d'action change de contenu deux fois par tour : le bouton de
+        lancer disparaît après le troisième jet, puis revient au tour suivant.
+        Chaque disparition renvoyait le focus clavier sur `<body>`, d'où il faut
+        retraverser toute la page à la tabulation pour revenir aux dés. On le
+        rattrape ici, et seulement s'il a effectivement été perdu.
+      */}
+      <div ref={barRef} tabIndex={-1} className="outline-none">
       <ActionBar
         game={game}
         activeName={activeName}
@@ -215,7 +227,10 @@ export function DiceScene({
         mulliganOffer={mulliganOffer}
         armedNotice={armedNotice}
         onRoll={launch}
+        firstRollStuck={firstRollStuck}
+        onFirstRoll={() => void manualFirstRoll()}
       />
+      </div>
     </section>
   );
 }
@@ -234,7 +249,9 @@ function ActionBar({
   reroll,
   mulliganOffer,
   armedNotice,
+  firstRollStuck,
   onRoll,
+  onFirstRoll,
 }: {
   game: GameView;
   activeName: string;
@@ -242,7 +259,9 @@ function ActionBar({
   reroll: number;
   mulliganOffer: boolean;
   armedNotice: string | null;
+  firstRollStuck: boolean;
   onRoll: () => void;
+  onFirstRoll: () => void;
 }): JSX.Element {
   if (!game.myTurn) {
     return (
@@ -256,10 +275,31 @@ function ActionBar({
   }
 
   if (game.rolls === 0) {
+    // « Les dés partent… » est vrai tant que l'envoi est en vol. S'il a échoué,
+    // cette phrase devient un mensonge qui dure jusqu'au minuteur du serveur :
+    // le joueur n'a aucun bouton, puisque la scène n'en montre qu'avec des dés
+    // sur la table. Le seul recours d'un geste automatique, c'est de pouvoir le
+    // refaire à la main.
+    if (!firstRollStuck) {
+      return (
+        <p className="text-center text-sm font-semibold" style={{ color: 'var(--ink-mid)' }}>
+          Les dés partent…
+        </p>
+      );
+    }
     return (
-      <p className="text-center text-sm font-semibold" style={{ color: 'var(--ink-mid)' }}>
-        Les dés partent…
-      </p>
+      <div className="flex flex-col gap-1.5">
+        <button
+          type="button"
+          onClick={onFirstRoll}
+          className="btn-ink w-full px-4 py-3 text-sm font-bold"
+        >
+          Lancer les dés
+        </button>
+        <p className="text-center text-[11px]" style={{ color: 'var(--ink-lo)' }}>
+          Le lancer automatique n’est pas parti. Relancez-le avant la fin du temps.
+        </p>
+      </div>
     );
   }
 

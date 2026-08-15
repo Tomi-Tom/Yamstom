@@ -108,7 +108,7 @@ export function App() {
    * montage de `StrictMode` comme à un `sync` qui repasse.
    */
   useEffect(() => {
-    autoFirstRoll(game);
+    void autoFirstRoll(game);
   }, [game]);
 
   // Une revanche vide les grilles et remet les compteurs à zéro : le premier

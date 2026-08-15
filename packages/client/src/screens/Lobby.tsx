@@ -356,7 +356,7 @@ function VariantToggle({
         disabled={!editable}
         onChange={() => {
           if (!editable) return;
-          void updateOptions({ ...options, [id]: !checked });
+          void updateOptions({ [id]: !checked });
         }}
         aria-describedby={`${id}-hint`}
       />

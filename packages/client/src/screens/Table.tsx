@@ -31,7 +31,6 @@ import { useCallback, useEffect, useState, type JSX } from 'react';
 
 import {
   DEFAULT_OPTIONS,
-  MAX_ROLLS,
   type GameView,
   type RoomView,
   type Sheet,
@@ -82,20 +81,17 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  /* --- Le quatrième lancer, faute de mieux ------------------------------ */
+  /* --- La sortie, qui se demande deux fois ------------------------------- */
 
-  const [spent, setSpent] = useState<readonly number[]>([]);
+  const [leaving, setLeaving] = useState(false);
 
+  // La question ne reste pas posée : revenir au jeu doit la faire disparaître,
+  // sinon un « Oui, partir » traîne à côté d'une main en cours.
   useEffect(() => {
-    setSpent([]);
-  }, [room.status]);
-
-  useEffect(() => {
-    if (beat === null || beat.event.type !== 'dice-rolled') return;
-    if (beat.event.rollIndex <= MAX_ROLLS) return;
-    const seat = beat.event.seat;
-    setSpent((current) => (current.includes(seat) ? current : [...current, seat]));
-  }, [beat]);
+    if (!leaving) return;
+    const timer = setTimeout(() => setLeaving(false), 6000);
+    return () => clearTimeout(timer);
+  }, [leaving]);
 
   /* --- Le Yams, seul évènement qui prend l'écran ------------------------- */
 
@@ -254,14 +250,39 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
               </p>
             )}
             {/* Partir en cours de partie laisse un robot finir la grille : la
-                table des autres ne s'arrête pas, et personne n'est pris en otage. */}
-            <button
-              type="button"
-              onClick={() => void leaveTable()}
-              className="btn-quiet px-2.5 py-1 text-[11px] font-bold"
-            >
-              Quitter
-            </button>
+                table des autres ne s'arrête pas, et personne n'est pris en otage.
+                Mais c'est irréversible, et une partie à six dure une demi-heure :
+                ce bouton, haut à droite, est exactement là où l'on clique par
+                réflexe pour fermer quelque chose. Il demande donc deux fois. */}
+            {leaving ? (
+              <span className="flex items-center gap-1.5">
+                <span className="text-[11px] font-bold" style={{ color: 'var(--crayon)' }}>
+                  Quitter la partie ?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void leaveTable()}
+                  className="btn-ink px-2.5 py-1 text-[11px] font-bold"
+                >
+                  Oui, partir
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLeaving(false)}
+                  className="btn-quiet px-2.5 py-1 text-[11px] font-bold"
+                >
+                  Rester
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setLeaving(true)}
+                className="btn-quiet px-2.5 py-1 text-[11px] font-bold"
+              >
+                Quitter
+              </button>
+            )}
           </div>
         </header>
 
@@ -294,7 +315,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
               <DiceScene
                 game={game}
                 activeName={nameAtSeat(room, game.current)}
-                mulliganLeft={game.options.mulligan && !spent.includes(game.seat)}
+                mulliganLeft={(game.players[game.seat]?.mulligans ?? 0) > 0}
                 armedNotice={armedNotice}
               />
             )}
