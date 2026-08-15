@@ -1,0 +1,28 @@
+{
+  "name": "yamstom",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Yamstom — le Yams en ligne, de 2 à 6 joueurs",
+  "type": "module",
+  "workspaces": [
+    "packages/engine",
+    "packages/server",
+    "packages/client"
+  ],
+  "scripts": {
+    "dev": "npm run build -w @yamstom/engine && npm-run-all --parallel dev:server dev:client",
+    "dev:server": "npm run dev -w @yamstom/server",
+    "dev:client": "npm run dev -w @yamstom/client",
+    "build": "npm run build -w @yamstom/engine && npm run build -w @yamstom/client",
+    "start": "npm run start -w @yamstom/server",
+    "test": "npm run test -w @yamstom/engine",
+    "typecheck": "npm run build -w @yamstom/engine && npm run typecheck -w @yamstom/engine && npm run typecheck -w @yamstom/server && npm run typecheck -w @yamstom/client"
+  },
+  "devDependencies": {
+    "npm-run-all": "^4.1.5",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

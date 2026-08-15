@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build -w @yamstom/engine && VITE_SOCKET_PATH=/api/socket npm run build -w @yamstom/client",
+  "outputDirectory": "packages/client/dist",
+  "functions": {
+    "api/socket.ts": {
+      "maxDuration": 300
+    }
+  }
+}

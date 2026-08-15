@@ -1,0 +1,81 @@
+/**
+ * La vue d'un siège.
+ *
+ * Contrairement aux autres jeux de la collection, il n'y a rien à cacher ici
+ * (R5) : tout le monde voit toutes les grilles. La vue existe pour le confort
+ * du client, à qui elle épargne de rejouer les règles — en particulier le
+ * `preview`, qui dit ce que rapporterait chaque case libre.
+ */
+
+import { emptySlots, previewFor, slotsFor, totalsOf, upperTotal, winnersOf, writableSlots } from './rules.js';
+import type { GameState, RoomOptions, Sheet, Slot } from './types.js';
+
+export interface PlayerView {
+  seat: number;
+  sheet: Sheet;
+  /** Somme de la partie haute, pour afficher la marche vers le bonus. */
+  upper: number;
+  upperBonus: boolean;
+  extraYams: number;
+  total: number;
+  complete: boolean;
+}
+
+export interface GameView {
+  /** Le siège à qui cette vue est destinée. */
+  seat: number;
+  options: RoomOptions;
+  slots: readonly Slot[];
+  players: PlayerView[];
+  current: number;
+  turn: number;
+  turns: number;
+  dice: number[];
+  rolls: number;
+  rollsLeft: number;
+  over: boolean;
+  winners: number[];
+  /** Vrai si c'est à ce siège de jouer. */
+  myTurn: boolean;
+  /** Cases où ce siège a le droit d'inscrire maintenant. */
+  writable: Slot[];
+  /** Ce que rapporterait chaque case libre avec la main courante (R136). */
+  preview: Partial<Record<Slot, number>>;
+}
+
+export function viewFor(state: GameState, seat: number): GameView {
+  const { options } = state;
+  const totals = totalsOf(state.players, options);
+  const me = state.players[seat];
+
+  return {
+    seat,
+    options,
+    slots: slotsFor(options),
+    players: state.players.map((player, index) => ({
+      seat: index,
+      sheet: { ...player.sheet },
+      upper: upperTotal(player.sheet),
+      upperBonus: player.upperBonus,
+      extraYams: player.extraYams,
+      total: totals[index] ?? 0,
+      complete: emptySlots(player.sheet, options).length === 0,
+    })),
+    current: state.current,
+    turn: state.turn,
+    turns: slotsFor(options).length,
+    dice: [...state.dice],
+    rolls: state.rolls,
+    rollsLeft: Math.max(0, 3 - state.rolls),
+    over: state.over,
+    winners: state.over ? winnersOf(state.players, options) : [],
+    myTurn: !state.over && state.current === seat,
+    // Le droit d'inscrire n'a de sens que pour le siège dont c'est le tour.
+    writable: me !== undefined && state.current === seat && state.rolls > 0
+      ? writableSlots(me.sheet, options)
+      : [],
+    preview: me !== undefined && state.current === seat
+      ? previewFor(me.sheet, state.dice, options)
+      : {},
+  };
+}
