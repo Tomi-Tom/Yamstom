@@ -173,7 +173,11 @@ export function DiceScene({
           </span>
         </span>
         <span className="tnum text-[11px] font-semibold" style={{ color: 'var(--ink-lo)' }}>
-          {started ? `Lancer ${String(game.rolls)} sur 3` : 'Gobelet en main'}
+          {!started
+            ? 'Gobelet en main'
+            : game.rolls > 3
+              ? 'Quatrième lancer'
+              : `Lancer ${String(game.rolls)} sur 3`}
         </span>
       </header>
 
@@ -190,7 +194,7 @@ export function DiceScene({
             rollId={rollId}
             rolled={shownKept[index] !== true}
             numerals={numerals}
-            keepInk={seatOf(game.seat).shade}
+            keepInk={seatOf(rollingSeat ?? game.current).shade}
             onToggle={toggleDie}
           />
         ))}

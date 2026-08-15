@@ -192,12 +192,15 @@ export function ScoreCell({
           type="button"
           onClick={() => onActivate(slot)}
           aria-label={label}
-          className="grid h-10 w-full min-w-[3.25rem] place-items-center"
+          // Repère lu par l'annulation au clic : sans lui, le clic de
+          // confirmation s'annulerait lui-même avant d'être traité.
+          data-armed={armed ? 'true' : undefined}
+          className="grid h-11 w-full min-w-[3.25rem] place-items-center"
         >
           {content}
         </button>
       ) : (
-        <span className="grid h-10 w-full min-w-[3.25rem] place-items-center">{content}</span>
+        <span className="grid h-11 w-full min-w-[3.25rem] place-items-center">{content}</span>
       )}
     </td>
   );

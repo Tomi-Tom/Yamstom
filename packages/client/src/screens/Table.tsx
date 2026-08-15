@@ -125,15 +125,39 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
     return () => clearTimeout(timer);
   }, [flash]);
 
-  /* --- Échap annule l'armement ------------------------------------------ */
+  /* --- Annuler l'armement ------------------------------------------------ */
+
+  /**
+   * Un barrage armé ne survit jamais au tour où il a été armé.
+   *
+   * Sans cette remise à zéro, une case armée puis abandonnée (minuterie
+   * expirée, tour joué d'office) reste armée : au tour suivant, un seul clic
+   * suffisait à barrer définitivement une case qui rapportait des points. Le
+   * garde-fou du double clic sautait exactement là où il sert.
+   */
+  useEffect(() => {
+    setArmed(null);
+  }, [game?.turn, game?.current, game?.over]);
 
   useEffect(() => {
     if (armed === null) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setArmed(null);
     };
+    // Un clic hors de la case armée annule aussi : sur écran tactile il n'y a
+    // pas de touche Échap, et l'armement était alors impossible à défaire
+    // autrement qu'en jouant un coup.
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('[data-armed="true"]')) return;
+      setArmed(null);
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointer);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onPointer);
+    };
   }, [armed]);
 
   /* --- Inscrire ---------------------------------------------------------- */
@@ -205,9 +229,12 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
   const celebrating =
     beat !== null && beat.event.type === 'bonus-earned' && beat.event.seat === game.seat;
 
+  // On affiche la règle telle qu'elle s'applique, pas l'écart au défaut : deux
+  // options sont actives par défaut, et les lister parce qu'elles ont été
+  // DÉCOCHÉES faisait lire exactement le contraire de ce qui est joué.
   const houseRules = OPTION_LIST.filter(
     (option) => game.options[option.id] !== DEFAULT_OPTIONS[option.id],
-  );
+  ).map((option) => (game.options[option.id] ? option.label : `sans ${option.label.toLowerCase()}`));
 
   return (
     <div className="desk min-h-full overflow-auto p-3 sm:p-5">
@@ -223,7 +250,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
             {houseRules.length > 0 && (
               <p className="text-[11px]" style={{ color: 'var(--ink-lo)' }}>
                 <span className="font-bold">Variantes :</span>{' '}
-                {houseRules.map((option) => option.label).join(' · ')}
+                {houseRules.join(' · ')}
               </p>
             )}
             {/* Partir en cours de partie laisse un robot finir la grille : la

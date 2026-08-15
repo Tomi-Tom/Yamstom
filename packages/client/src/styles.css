@@ -51,7 +51,9 @@
 
   --ink-hi: #241f19;
   --ink-mid: #564d40;
-  --ink-lo: #857a68;
+  /* Assombri : à #857a68 tout le petit texte tombait à 3,2-4,0:1, sous le
+     seuil de lisibilité. Cette teinte existait déjà comme --color-ink-500. */
+  --ink-lo: #6f6455;
 
   /* Les traits imprimés de la feuille : réglure fine, filets de tableau. */
   --rule: rgb(36 31 25 / 0.13);

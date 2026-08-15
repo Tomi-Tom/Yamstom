@@ -22,6 +22,7 @@ import { seatOf, SPRING } from '../anim/tokens.js';
 import { leaveTable, rematch } from '../lib/actions.js';
 import { nameAtSeat, shownSheetOf, upperPace } from '../lib/store.js';
 import { totalsOfSheet } from './ScoreGrid.js';
+import { enumerate } from '../lib/table.js';
 
 export interface GameOverProps {
   game: GameView;
@@ -50,7 +51,7 @@ export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JS
   const shared = game.winners.length > 1;
   const names = game.winners.map((seat) => nameAtSeat(room, seat));
   const headline = shared
-    ? `Victoire partagée : ${names.join(' et ')}`
+    ? `Victoire partagée : ${enumerate(names)}`
     : `${names[0] ?? '—'} l’emporte`;
 
   return (

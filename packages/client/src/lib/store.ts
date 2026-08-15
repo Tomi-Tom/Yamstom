@@ -34,6 +34,7 @@ import { SLOT_COPY } from '../anim/tokens.js';
 import { nextClockOffset } from './clock.js';
 import { loadDiceNumerals, saveDiceNumerals } from './identity.js';
 import type { Beat } from './queue.js';
+import { enumerate } from './table.js';
 
 export interface Notice {
   id: number;
@@ -500,7 +501,7 @@ function describe(event: GameEvent, room: RoomView | null, game: GameView | null
       const shared = event.winners.length > 1;
       return {
         id: nextId(),
-        text: shared ? `Victoire partagée : ${names.join(' et ')}` : `${names[0] ?? '—'} l’emporte`,
+        text: shared ? `Victoire partagée : ${enumerate(names)}` : `${names[0] ?? '—'} l’emporte`,
         detail: event.totals.join(' · '),
         seat: shared ? null : (event.winners[0] ?? null),
         tone: 'good',

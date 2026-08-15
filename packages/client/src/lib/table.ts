@@ -322,3 +322,14 @@ export function spinJitter(seed: number): number {
 export function tumbleTurns(seed: number): number {
   return 2 + ((hash(seed + 7) >>> 4) % 2);
 }
+
+/**
+ * Énumère des noms en français : « A », « A et B », « A, B et C ».
+ *
+ * `join(' et ')` enchaînait les « et » dès trois vainqueurs, ce qui arrive
+ * légitimement quand le départage des égalités est décoché.
+ */
+export function enumerate(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '—';
+  return `${names.slice(0, -1).join(', ')} et ${names[names.length - 1] ?? ''}`;
+}
