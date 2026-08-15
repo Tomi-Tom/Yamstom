@@ -59,11 +59,22 @@ export function sanitizeOptions(raw: unknown): RoomOptions {
     yamsJoker: read('yamsJoker'),
     grilleRapide: read('grilleRapide'),
     ordreLibre: read('ordreLibre'),
+    brelanCarreFrancais: read('brelanCarreFrancais'),
+    yamsSec: read('yamsSec'),
+    mulligan: read('mulligan'),
+    departageEgalites: read('departageEgalites'),
   };
 }
 
-function emptyPlayer(): PlayerState {
-  return { sheet: {}, extraYams: 0, upperBonus: false };
+function emptyPlayer(options: RoomOptions): PlayerState {
+  return {
+    sheet: {},
+    yamsCount: 0,
+    // Un seul quatrième lancer par partie, et seulement si l'option est active.
+    mulligans: options.mulligan ? 1 : 0,
+    extraYams: 0,
+    upperBonus: false,
+  };
 }
 
 export interface CreateOptions {
@@ -76,9 +87,10 @@ export function createGame({ playerCount, options }: CreateOptions, _rng?: Rng):
   if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 6) {
     throw new RangeError('Une partie de Yams se joue de 2 à 6 joueurs');
   }
+  const clean = sanitizeOptions(options);
   const state: GameState = {
-    options: sanitizeOptions(options),
-    players: Array.from({ length: playerCount }, emptyPlayer),
+    options: clean,
+    players: Array.from({ length: playerCount }, () => emptyPlayer(clean)),
     current: 0,
     turn: 1,
     dice: [],
@@ -104,7 +116,10 @@ function readKeep(action: Extract<Action, { type: 'roll' }>, rolls: number): boo
   if (!Array.isArray(keep) || keep.length !== DICE_COUNT) {
     throw new IllegalActionError('bad-keep', 'Le masque de conservation doit porter cinq entrées');
   }
-  const mask = keep.map((flag) => flag === true);
+  if (!keep.every((flag) => typeof flag === 'boolean')) {
+    throw new IllegalActionError('bad-keep', 'Le masque ne doit contenir que des booléens');
+  }
+  const mask = [...keep];
   if (rolls === 0 && mask.some((flag) => flag)) {
     throw new IllegalActionError(
       'keep-on-first-roll',
@@ -126,16 +141,29 @@ function rollDice(dice: readonly number[], keep: readonly boolean[], rng: Rng): 
 }
 
 function applyRoll(state: GameState, action: Extract<Action, { type: 'roll' }>, rng: Rng): GameStep {
-  if (state.rolls >= MAX_ROLLS) {
+  const player = playerAt(state.players, state.current);
+  // Le jeton de relance n'est consommé qu'au moment où il sert vraiment.
+  const usesMulligan = state.rolls >= MAX_ROLLS && player.mulligans > 0;
+  if (state.rolls >= MAX_ROLLS && !usesMulligan) {
     throw new IllegalActionError('no-rolls-left', 'Plus de lancer disponible pour ce tour');
   }
   const keep = readKeep(action, state.rolls);
   const dice = rollDice(state.dice, keep, rng);
   const rollIndex = state.rolls + 1;
 
+  const players = usesMulligan
+    ? state.players.map((entry, index) =>
+        index === state.current ? { ...entry, mulligans: entry.mulligans - 1 } : entry,
+      )
+    : state.players;
+
+  // Les tableaux de l'évènement sont des copies : partager la référence de
+  // l'état laisserait un consommateur corrompre la partie en la lisant.
   return {
-    state: { ...state, dice, rolls: rollIndex },
-    events: [{ type: 'dice-rolled', seat: state.current, dice, kept: keep, rollIndex }],
+    state: { ...state, players, dice, rolls: rollIndex },
+    events: [
+      { type: 'dice-rolled', seat: state.current, dice: [...dice], kept: [...keep], rollIndex },
+    ],
   };
 }
 
@@ -167,7 +195,7 @@ function applyScore(state: GameState, slot: Slot): GameStep {
   const seat = state.current;
   const player = playerAt(state.players, seat);
   const { dice, options } = state;
-  const ctx = contextFor(player.sheet, dice, options);
+  const ctx = contextFor(player.sheet, dice, options, state.rolls);
   const points = scoreFor(dice, slot, options, ctx);
 
   const sheet = { ...player.sheet, [slot]: points };
@@ -188,7 +216,9 @@ function applyScore(state: GameState, slot: Slot): GameStep {
   }
 
   const updated: PlayerState = {
+    ...player,
     sheet,
+    yamsCount: player.yamsCount + (isYams(dice) ? 1 : 0),
     extraYams: player.extraYams + extra,
     upperBonus,
   };
@@ -237,10 +267,10 @@ export function applyAction(
       return applyRoll(state, action, rng);
     case 'score':
       return applyScore(state, action.slot);
-    default: {
-      const never: never = action;
-      throw new IllegalActionError('unknown-slot', `Action inconnue : ${JSON.stringify(never)}`);
-    }
+    default:
+      // Un type d'action inconnu n'est pas une case inconnue : le distinguer
+      // évite de faire chercher au client une erreur de grille inexistante.
+      throw new IllegalActionError('unknown-action', 'Action inconnue');
   }
 }
 
@@ -267,7 +297,7 @@ export function timeoutTurn(state: GameState, rng: Rng): GameStep {
   events.push({ type: 'turn-passed', seat, reason: 'timeout' });
 
   const player = playerAt(current.players, seat);
-  const slot = bestSlotFor(player.sheet, current.dice, current.options);
+  const slot = bestSlotFor(player.sheet, current.dice, current.options, current.rolls);
   const scored = applyScore(current, slot);
 
   return { state: scored.state, events: [...events, ...scored.events] };

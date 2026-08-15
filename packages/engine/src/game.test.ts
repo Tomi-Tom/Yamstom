@@ -12,6 +12,7 @@ import { viewFor } from './views.js';
 import { IllegalActionError, type GameState, type RoomOptions, type Slot } from './types.js';
 
 const NO_KEEP = [false, false, false, false, false];
+const EMPTY_PLAYER = { sheet: {}, yamsCount: 0, mulligans: 0, extraYams: 0, upperBonus: false };
 const rng = () => createSeededRng(12345);
 
 /** Une partie neuve à `count` joueurs. */
@@ -205,7 +206,7 @@ describe('yams supplémentaire (R113)', () => {
     state = withDice({ ...state, current: 0 }, [4, 4, 4, 4, 4]);
     state = applyAction(state, { type: 'score', slot: 'grandeSuite' }, rng(), 0).state;
     expect(state.players[0]?.extraYams).toBe(2);
-    expect(totalFor(state.players[0] ?? { sheet: {}, extraYams: 0, upperBonus: false }, state.options)).toBeGreaterThanOrEqual(200);
+    expect(totalFor(state.players[0] ?? EMPTY_PLAYER, state.options)).toBeGreaterThanOrEqual(200);
   });
 });
 

@@ -14,7 +14,7 @@ export interface Rng {
 }
 
 /** Les treize cases de la grille, dans leur ordre canonique (R30). */
-export const SLOTS = [
+export const SLOTS = Object.freeze([
   'as',
   'deux',
   'trois',
@@ -28,12 +28,12 @@ export const SLOTS = [
   'grandeSuite',
   'yams',
   'chance',
-] as const;
+] as const);
 
 export type Slot = (typeof SLOTS)[number];
 
 /** Les six cases de la partie haute, celles qui ouvrent droit au bonus (R54). */
-export const UPPER_SLOTS = ['as', 'deux', 'trois', 'quatre', 'cinq', 'six'] as const;
+export const UPPER_SLOTS = Object.freeze(['as', 'deux', 'trois', 'quatre', 'cinq', 'six'] as const);
 export type UpperSlot = (typeof UPPER_SLOTS)[number];
 
 /** La face visée par chaque case de la partie haute. */
@@ -58,6 +58,8 @@ export const MAX_ROLLS = 3;
 export const UPPER_BONUS_THRESHOLD = 63;
 export const UPPER_BONUS_POINTS = 35;
 export const EXTRA_YAMS_POINTS = 100;
+/** Un Yams obtenu au premier lancer, si l'option est active. */
+export const DRY_YAMS_POINTS = 100;
 
 /** Options d'une partie, figées au démarrage (§7). */
 export interface RoomOptions {
@@ -69,6 +71,23 @@ export interface RoomOptions {
   grilleRapide: boolean;
   /** Décochée, les cases doivent être remplies dans l'ordre canonique (R114). */
   ordreLibre: boolean;
+  /**
+   * Comptage français : le brelan ne rapporte que la somme de ses trois dés et
+   * le carré que celle de ses quatre, au lieu de la somme des cinq.
+   *
+   * C'est la variante la plus répandue en France, au point que beaucoup de
+   * joueurs ignorent l'existence de l'autre barème.
+   */
+  brelanCarreFrancais: boolean;
+  /** Un Yams obtenu dès le premier lancer vaut 100 au lieu de 50. */
+  yamsSec: boolean;
+  /** Un quatrième lancer, une seule fois par partie et par joueur. */
+  mulligan: boolean;
+  /**
+   * Départage les égalités au lieu de partager la victoire : partie haute
+   * d'abord, puis nombre de Yams réalisés, puis numéro de siège.
+   */
+  departageEgalites: boolean;
 }
 
 export type Action =
@@ -89,6 +108,10 @@ export type Sheet = Partial<Record<Slot, number>>;
 
 export interface PlayerState {
   sheet: Sheet;
+  /** Yams réellement réalisés, pour départager les égalités. */
+  yamsCount: number;
+  /** Quatrièmes lancers encore disponibles (option mulligan). */
+  mulligans: number;
   /** Bonus de 100 déjà accordés pour des Yams supplémentaires (R113f). */
   extraYams: number;
   /** Vrai dès que le bonus supérieur a été acquis (R57). */
@@ -125,7 +148,8 @@ export type IllegalActionCode =
   | 'slot-taken'
   | 'unknown-slot'
   | 'out-of-order'
-  | 'no-dice';
+  | 'no-dice'
+  | 'unknown-action';
 
 export class IllegalActionError extends Error {
   readonly code: IllegalActionCode;

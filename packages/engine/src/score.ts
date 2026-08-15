@@ -18,6 +18,14 @@ export interface ScoreContext {
    * la case `yams` est déjà remplie avec 50 et l'option est active (R113).
    */
   jokerActive?: boolean;
+  /**
+   * Rang du lancer qui a produit cette main, de 1 à 3.
+   *
+   * Ne sert qu'à l'option `yamsSec` : un Yams obtenu du premier coup vaut
+   * davantage. Sans lui, on applique le barème de base — l'aperçu doit donc le
+   * passer, sans quoi il annoncerait 50 là où le joueur marquera 100.
+   */
+  rollIndex?: number;
 }
 
 /** Occurrences de chaque face, indexées de 1 à 6. L'index 0 reste inutilisé. */
@@ -65,6 +73,20 @@ function facesPresent(counts: readonly number[]): Set<number> {
     if (count !== undefined && count > 0) faces.add(face);
   }
   return faces;
+}
+
+/**
+ * La plus haute face présente au moins `times` fois, ou zéro.
+ *
+ * Sert au barème français, où le brelan ne paie que ses propres dés : encore
+ * faut-il savoir de quelle face il s'agit. « La plus haute » tranche le cas
+ * d'une main comme [2,2,2,5,5] avec un seuil de deux.
+ */
+function kindFace(counts: readonly number[], times: number): number {
+  for (let face = 6; face >= 1; face -= 1) {
+    if ((counts[face] ?? 0) >= times) return face;
+  }
+  return 0;
 }
 
 /** Vrai si les faces présentes contiennent la suite `start..start+length-1`. */
@@ -120,12 +142,15 @@ export function scoreFor(
 
   switch (slot) {
     // « Au moins trois » se lit littéralement : un carré et un Yams en sont (R64).
+    // Le barème français ne paie que les trois dés du brelan, pas les cinq.
     case 'brelan':
-      return hasOfAKind(counts, 3) ? sum : 0;
+      if (!hasOfAKind(counts, 3)) return 0;
+      return options.brelanCarreFrancais ? 3 * kindFace(counts, 3) : sum;
 
-    // Le cinquième dé compte, même hors du carré (R66).
+    // Le cinquième dé compte, sauf au barème français (R66).
     case 'carre':
-      return hasOfAKind(counts, 4) ? sum : 0;
+      if (!hasOfAKind(counts, 4)) return 0;
+      return options.brelanCarreFrancais ? 4 * kindFace(counts, 4) : sum;
 
     // Exactement 3 + 2 sur deux faces distinctes : cinq identiques n'en sont pas,
     // sauf jokerisés (R69, R72bis, R113a).
@@ -145,9 +170,13 @@ export function scoreFor(
       if (joker) return 40;
       return containsRun(faces, 1, 5) || containsRun(faces, 2, 5) ? 40 : 0;
 
-    // Cinquante, quelle que soit la face (R84).
-    case 'yams':
-      return isYams(dice) ? 50 : 0;
+    // Cinquante, quelle que soit la face (R84) — cent si l'option « Yams sec »
+    // est active et que la main est tombée du premier coup.
+    case 'yams': {
+      if (!isYams(dice)) return 0;
+      const dry = options.yamsSec && ctx.rollIndex === 1;
+      return dry ? 100 : 50;
+    }
 
     // La seule case qui ne peut jamais valoir zéro (R88).
     case 'chance':

@@ -24,6 +24,10 @@ export const DEFAULT_OPTIONS: RoomOptions = {
   yamsJoker: false,
   grilleRapide: false,
   ordreLibre: true,
+  brelanCarreFrancais: false,
+  yamsSec: false,
+  mulligan: false,
+  departageEgalites: false,
 };
 
 /** Les cases réellement en jeu, dans l'ordre canonique (R30, R112c). */
@@ -103,13 +107,16 @@ export function jokerApplies(sheet: Sheet, dice: readonly number[], options: Roo
   return options.yamsJoker && isYams(dice) && sheet.yams === 50;
 }
 
-/** Contexte de calcul pour ce joueur et cette main. */
+/** Contexte de calcul pour ce joueur, cette main et ce rang de lancer. */
 export function contextFor(
   sheet: Sheet,
   dice: readonly number[],
   options: RoomOptions,
+  rollIndex?: number,
 ): ScoreContext {
-  return { jokerActive: jokerApplies(sheet, dice, options) };
+  const ctx: ScoreContext = { jokerActive: jokerApplies(sheet, dice, options) };
+  if (rollIndex !== undefined) ctx.rollIndex = rollIndex;
+  return ctx;
 }
 
 /** Ce que rapporterait chaque case encore vide avec la main courante (R136). */
@@ -117,9 +124,10 @@ export function previewFor(
   sheet: Sheet,
   dice: readonly number[],
   options: RoomOptions,
+  rollIndex?: number,
 ): Partial<Record<Slot, number>> {
   if (dice.length === 0) return {};
-  const ctx = contextFor(sheet, dice, options);
+  const ctx = contextFor(sheet, dice, options, rollIndex);
   const preview: Partial<Record<Slot, number>> = {};
   for (const slot of emptySlots(sheet, options)) {
     preview[slot] = scoreFor(dice, slot, options, ctx);
@@ -131,12 +139,17 @@ export function previewFor(
  * La case la plus rentable pour cette main, à égalité la première dans l'ordre
  * canonique (R151). Sert au tour joué d'office après expiration.
  */
-export function bestSlotFor(sheet: Sheet, dice: readonly number[], options: RoomOptions): Slot {
+export function bestSlotFor(
+  sheet: Sheet,
+  dice: readonly number[],
+  options: RoomOptions,
+  rollIndex?: number,
+): Slot {
   const candidates = writableSlots(sheet, options);
   const first = candidates[0];
   if (first === undefined) throw new RangeError('Aucune case libre : la grille est pleine');
 
-  const ctx = contextFor(sheet, dice, options);
+  const ctx = contextFor(sheet, dice, options, rollIndex);
   let best = first;
   let bestPoints = scoreFor(dice, first, options, ctx);
   for (const slot of candidates.slice(1)) {
@@ -149,11 +162,36 @@ export function bestSlotFor(sheet: Sheet, dice: readonly number[], options: Room
   return best;
 }
 
-/** Les sièges au plus haut total, triés (R104). */
+/**
+ * Les sièges vainqueurs (R104).
+ *
+ * Par défaut la victoire est partagée : rien dans les règles ne justifie de
+ * préférer l'un des deux, et inventer un départage serait arbitraire. L'option
+ * `departageEgalites` le rend explicite pour les tables qui veulent un seul
+ * vainqueur : partie haute d'abord, puis nombre de Yams réalisés, puis siège.
+ */
 export function winnersOf(players: readonly PlayerState[], options: RoomOptions): number[] {
   const totals = players.map((player) => totalFor(player, options));
   const best = Math.max(...totals);
-  return totals.flatMap((score, seat) => (score === best ? [seat] : []));
+  const tied = totals.flatMap((score, seat) => (score === best ? [seat] : []));
+  if (!options.departageEgalites || tied.length < 2) return tied;
+
+  const rank = (seat: number): [number, number, number] => {
+    const player = players[seat];
+    if (player === undefined) return [-1, -1, -seat];
+    return [upperTotal(player.sheet), player.yamsCount, -seat];
+  };
+  const sorted = [...tied].sort((a, b) => {
+    const ra = rank(a);
+    const rb = rank(b);
+    for (let i = 0; i < 3; i += 1) {
+      const diff = (rb[i] ?? 0) - (ra[i] ?? 0);
+      if (diff !== 0) return diff;
+    }
+    return 0;
+  });
+  const champion = sorted[0];
+  return champion === undefined ? tied : [champion];
 }
 
 export function totalsOf(players: readonly PlayerState[], options: RoomOptions): number[] {

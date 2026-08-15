@@ -8,7 +8,7 @@
  */
 
 import { emptySlots, previewFor, slotsFor, totalsOf, upperTotal, winnersOf, writableSlots } from './rules.js';
-import type { GameState, RoomOptions, Sheet, Slot } from './types.js';
+import { MAX_ROLLS, type GameState, type RoomOptions, type Sheet, type Slot } from './types.js';
 
 export interface PlayerView {
   seat: number;
@@ -47,11 +47,15 @@ export function viewFor(state: GameState, seat: number): GameView {
   const { options } = state;
   const totals = totalsOf(state.players, options);
   const me = state.players[seat];
+  const slots = slotsFor(options);
 
+  // Tout est copié : la vue part sur le réseau et peut être manipulée par le
+  // client. Rendre une référence de l'état laisserait une mutation innocente
+  // corrompre la partie de tout le monde.
   return {
     seat,
-    options,
-    slots: slotsFor(options),
+    options: { ...options },
+    slots: [...slots],
     players: state.players.map((player, index) => ({
       seat: index,
       sheet: { ...player.sheet },
@@ -63,10 +67,10 @@ export function viewFor(state: GameState, seat: number): GameView {
     })),
     current: state.current,
     turn: state.turn,
-    turns: slotsFor(options).length,
+    turns: slots.length,
     dice: [...state.dice],
     rolls: state.rolls,
-    rollsLeft: Math.max(0, 3 - state.rolls),
+    rollsLeft: Math.max(0, MAX_ROLLS - state.rolls),
     over: state.over,
     winners: state.over ? winnersOf(state.players, options) : [],
     myTurn: !state.over && state.current === seat,
@@ -74,8 +78,9 @@ export function viewFor(state: GameState, seat: number): GameView {
     writable: me !== undefined && state.current === seat && state.rolls > 0
       ? writableSlots(me.sheet, options)
       : [],
-    preview: me !== undefined && state.current === seat
-      ? previewFor(me.sheet, state.dice, options)
-      : {},
+    // L'aperçu est calculé pour le destinataire, quel que soit le joueur actif :
+    // regarder ce que la main de l'autre donnerait dans SA propre grille est
+    // exactement ce qu'on fait autour d'une vraie table.
+    preview: me !== undefined ? previewFor(me.sheet, state.dice, options, state.rolls) : {},
   };
 }
