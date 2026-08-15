@@ -15,7 +15,7 @@ export function BackToHub({ className = '' }: { className?: string }) {
       href={HUB_URL}
       className={`group inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold tracking-wide transition ${className}`}
       style={{
-        background: 'rgb(255 253 247 / 0.8)',
+        background: 'color-mix(in srgb, var(--paper-mine) 80%, transparent)',
         color: 'var(--ink-mid)',
         borderColor: 'var(--rule-firm)',
       }}

@@ -150,77 +150,78 @@ export interface SeatIdentity {
  * Ce sont des couleurs de stylo et de crayon de couleur, pas des teintes
  * d'écran : bleu de bille, rouge de correction, vert de tableau, ocre, prune,
  * ardoise. Aucune ne brille, toutes tiennent sur du papier crème.
+ *
+ * Les valeurs ne sont **pas** écrites ici : ce sont des variables CSS, et les
+ * teintes vivent dans la feuille de style. La raison est le thème sombre. Une
+ * couleur figée en TypeScript ne peut pas changer avec le thème : le bleu marine
+ * du premier siège, parfaitement lisible sur du papier crème, disparaissait
+ * dans le fond dès que la page passait au sombre — et le nom du joueur avec.
+ * En laissant le CSS trancher, les deux thèmes redéfinissent les six feutres
+ * d'un bloc et aucun composant n'a besoin de savoir lequel est en cours.
  */
 export const SEATS: readonly SeatIdentity[] = [
   {
     seat: 0,
-    color: '#2f4a7a',
-    shade: '#1e3054',
-    wash: 'rgb(47 74 122 / 0.09)',
-    ink: '#f6f1e6',
+    color: 'var(--seat-0)',
+    shade: 'var(--seat-0-shade)',
+    wash: 'var(--seat-0-wash)',
+    ink: 'var(--seat-0-ink)',
     name: 'Bleu',
     mark: 'A',
     motif: 'plein',
   },
   {
     seat: 1,
-    color: '#b4342a',
-    shade: '#7c2019',
-    wash: 'rgb(180 52 42 / 0.09)',
-    ink: '#fdf3ec',
+    color: 'var(--seat-1)',
+    shade: 'var(--seat-1-shade)',
+    wash: 'var(--seat-1-wash)',
+    ink: 'var(--seat-1-ink)',
     name: 'Rouge',
     mark: 'B',
     motif: 'points',
   },
   {
     seat: 2,
-    color: '#2f6b4f',
-    shade: '#1d4633',
-    wash: 'rgb(47 107 79 / 0.09)',
-    ink: '#f3f7ef',
+    color: 'var(--seat-2)',
+    shade: 'var(--seat-2-shade)',
+    wash: 'var(--seat-2-wash)',
+    ink: 'var(--seat-2-ink)',
     name: 'Vert',
     mark: 'C',
     motif: 'rayures',
   },
   {
     seat: 3,
-    color: '#a9772a',
-    shade: '#75501a',
-    wash: 'rgb(169 119 42 / 0.1)',
-    ink: '#fdf6e6',
+    color: 'var(--seat-3)',
+    shade: 'var(--seat-3-shade)',
+    wash: 'var(--seat-3-wash)',
+    ink: 'var(--seat-3-ink)',
     name: 'Ocre',
     mark: 'D',
     motif: 'quadrille',
   },
   {
     seat: 4,
-    color: '#6c3f6e',
-    shade: '#48284a',
-    wash: 'rgb(108 63 110 / 0.09)',
-    ink: '#f9f0f8',
+    color: 'var(--seat-4)',
+    shade: 'var(--seat-4-shade)',
+    wash: 'var(--seat-4-wash)',
+    ink: 'var(--seat-4-ink)',
     name: 'Prune',
     mark: 'E',
     motif: 'chevrons',
   },
   {
     seat: 5,
-    color: '#41565f',
-    shade: '#28373d',
-    wash: 'rgb(65 86 95 / 0.1)',
-    ink: '#f0f5f7',
+    color: 'var(--seat-5)',
+    shade: 'var(--seat-5-shade)',
+    wash: 'var(--seat-5-wash)',
+    ink: 'var(--seat-5-ink)',
     name: 'Ardoise',
     mark: 'F',
     motif: 'anneau',
   },
 ];
 
-/**
- * Identité d'un siège, quel que soit l'entier reçu.
- *
- * Hors bornes on rend le premier siège plutôt que de casser le rendu : un siège
- * aberrant est un bug de protocole, et un écran blanc n'aiderait personne à le
- * diagnostiquer.
- */
 export function seatOf(seat: number): SeatIdentity {
   const identity = SEATS[seat];
   if (identity !== undefined) return identity;

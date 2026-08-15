@@ -17,6 +17,7 @@ import { slotsFor, type PlayerInfo, type RoomOptions, type RoomView } from '@yam
 
 import { OPTION_GROUPS, seatOf, SPRING } from '../anim/tokens.js';
 import { BackToHub } from '../components/BackToHub.js';
+import { ThemeToggle } from '../components/ThemeToggle.js';
 import { addBot, leaveTable, removeBot, startGame, updateOptions } from '../lib/actions.js';
 import { invitationLink } from '../lib/router.js';
 import { selectMe, useStore } from '../lib/store.js';
@@ -62,6 +63,7 @@ export function Lobby({ room }: { room: RoomView }) {
             <p className="stamp tnum text-[2.5rem] leading-none font-bold">{room.code}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <ThemeToggle />
             <BackToHub />
             <button
               type="button"
@@ -307,7 +309,7 @@ function Badge({ tone, children }: { tone: 'ink' | 'mute' | 'alert'; children: R
   return (
     <span
       className="rounded px-1.5 py-0.5 text-[10px] font-bold tracking-[0.06em] uppercase"
-      style={{ color, background: 'rgb(255 253 247 / 0.9)', border: '1px solid var(--rule)' }}
+      style={{ color, background: 'color-mix(in srgb, var(--paper-mine) 90%, transparent)', border: '1px solid var(--rule)' }}
     >
       {children}
     </span>
@@ -342,7 +344,7 @@ function VariantToggle({
       className="flex gap-3 rounded-lg p-3 transition"
       style={{
         cursor: editable ? 'pointer' : 'default',
-        background: checked ? 'rgb(47 107 79 / 0.08)' : 'rgb(255 253 247 / 0.6)',
+        background: checked ? 'rgb(47 107 79 / 0.08)' : 'color-mix(in srgb, var(--paper-mine) 60%, transparent)',
         boxShadow: checked
           ? 'inset 0 0 0 1px rgb(47 107 79 / 0.4)'
           : 'inset 0 0 0 1px var(--rule)',
@@ -421,7 +423,7 @@ function Switch({ checked, muted }: { checked: boolean; muted: boolean }) {
       <motion.span
         className="absolute top-0.5 size-5 rounded-full"
         style={{
-          background: '#fffdf7',
+          background: 'var(--paper-mine)',
           boxShadow: '0 1px 2px rgb(60 44 20 / 0.4)',
         }}
         animate={{ left: checked ? 22 : 2 }}

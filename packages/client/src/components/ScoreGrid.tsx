@@ -49,6 +49,7 @@ import {
 } from '../anim/tokens.js';
 import { nameAtSeat, shownSheetOf } from '../lib/store.js';
 import { PIN_SHADOW, ScoreCell } from './ScoreCell.js';
+import { SlotTipLayer, useSlotTip } from './SlotTip.js';
 
 /* ------------------------------------------------------------------ */
 /* Sommes affichables                                                  */
@@ -170,6 +171,7 @@ export function ScoreGrid({
   pinMine,
   onActivate,
 }: ScoreGridProps): JSX.Element {
+  const tip = useSlotTip();
   const upper = upperOf(game.slots);
   const lower = lowerOf(game.slots);
   const writable = new Set(game.writable);
@@ -180,6 +182,8 @@ export function ScoreGrid({
     return {
       seat,
       sheet,
+      // Ce qui est déjà posé, y compris les zéros : une case barrée est jouée.
+      filled: game.slots.filter((slot) => sheet[slot] !== undefined).length,
       mine: seat === game.seat,
       identity: seatOf(seat),
       name: nameAtSeat(room, seat),
@@ -190,26 +194,45 @@ export function ScoreGrid({
   const renderRow = (slot: Slot) => {
     const copy = SLOT_COPY[slot];
     return (
-      <tr key={slot}>
+      <tr key={slot} className="row-slot">
         <th
           scope="row"
           className={`${NAME_COL} border-b py-0 pr-2 pl-3 text-left text-[13px] font-semibold whitespace-nowrap`}
           style={{
             borderColor: 'var(--rule)',
-            background: '#fdfaf3',
+            background: 'var(--paper-other)',
             color: 'var(--ink-hi)',
             width: NAME_WIDTH,
             minWidth: NAME_WIDTH,
           }}
         >
-          {copy.label}
+          {/*
+            Le nom est un bouton, pas un simple texte : l'explication doit
+            s'ouvrir au clavier autant qu'à la souris. C'est la seule aide de
+            l'écran, et la réserver à ceux qui ont une souris reviendrait à la
+            retirer à ceux qui en ont le plus besoin.
+          */}
+          <button
+            type="button"
+            className="slot-name"
+            onMouseEnter={(event) => tip.open(slot, event.currentTarget)}
+            onMouseLeave={tip.close}
+            onFocus={(event) => tip.open(slot, event.currentTarget)}
+            onBlur={tip.close}
+            aria-describedby={tip.tip?.slot === slot ? 'slot-tip' : undefined}
+          >
+            {copy.label}
+            <span className="slot-help" aria-hidden="true">?</span>
+          </button>
         </th>
         {columns.map((column) => (
           <ScoreCell
             key={column.seat}
             slot={slot}
             value={column.sheet[slot]}
-            preview={game.preview[slot]}
+            // L'aperçu se lit dans la colonne de celui qui a la main, jamais
+            // dans la mienne : ce sont ses dés et ses cases libres.
+            preview={column.seat === game.previewSeat ? game.preview[slot] : undefined}
             mine={column.mine}
             writable={column.mine && game.myTurn && writable.has(slot)}
             armed={column.mine && armed === slot}
@@ -238,7 +261,7 @@ export function ScoreGrid({
         scope="row"
         className={`${NAME_COL} py-1.5 pr-2 pl-3 text-left whitespace-nowrap`}
         style={{
-          background: '#fdfaf3',
+          background: 'var(--paper-other)',
           borderTop: tone === 'fort' ? '2px solid var(--rule-strong)' : '1px solid var(--rule-firm)',
           borderBottom: '1px solid var(--rule)',
           width: NAME_WIDTH,
@@ -262,7 +285,7 @@ export function ScoreGrid({
           key={column.seat}
           className={`text-center${pinMine && column.mine ? ' sticky left-[7.5rem] right-0 z-20' : ''}`}
           style={{
-            background: column.mine ? '#fffdf7' : '#fdfaf3',
+            background: column.mine ? 'var(--paper-mine)' : 'var(--paper-other)',
             boxShadow: pinMine && column.mine ? PIN_SHADOW : undefined,
             borderTop:
               tone === 'fort' ? '2px solid var(--rule-strong)' : '1px solid var(--rule-firm)',
@@ -303,7 +326,7 @@ export function ScoreGrid({
               className={`${HEAD_ROW} ${NAME_COL} z-40 border-b py-2 pr-2 pl-3 text-left text-[11px] font-bold tracking-[0.1em] uppercase`}
               style={{
                 borderColor: 'var(--rule-firm)',
-                background: '#fdfaf3',
+                background: 'var(--paper-other)',
                 color: 'var(--ink-lo)',
                 width: NAME_WIDTH,
                 minWidth: NAME_WIDTH,
@@ -320,7 +343,7 @@ export function ScoreGrid({
                   className={`${HEAD_ROW} border-b px-1 py-1.5${pinMine && column.mine ? ' sticky left-[7.5rem] right-0 z-40' : ' z-30'}`}
                   style={{
                     borderColor: 'var(--rule-firm)',
-                    background: column.mine ? '#fffdf7' : '#fdfaf3',
+                    background: column.mine ? 'var(--paper-mine)' : 'var(--paper-other)',
                     boxShadow: [
                       active ? `inset 0 -3px 0 ${column.identity.color}` : null,
                       pinMine && column.mine ? PIN_SHADOW : null,
@@ -347,6 +370,28 @@ export function ScoreGrid({
                     >
                       {column.name}
                     </span>
+                    {/*
+                      L'avancement de la colonne, en clair. Compter les cases
+                      pleines à l'œil sur treize lignes est le genre de calcul
+                      qu'on refait dix fois par partie sans jamais en être sûr.
+                    */}
+                    <span className="col-progress" title={`${String(column.filled)} cases remplies sur ${String(game.slots.length)}`}>
+                      <span className="col-progress-bar" aria-hidden="true">
+                        <span
+                          className="col-progress-fill"
+                          style={{
+                            width: `${String((column.filled / Math.max(1, game.slots.length)) * 100)}%`,
+                            background: column.identity.color,
+                          }}
+                        />
+                      </span>
+                      <span className="tnum col-progress-text">
+                        {column.filled}
+                        <span aria-hidden="true">/</span>
+                        <span className="sr-only"> sur </span>
+                        {game.slots.length}
+                      </span>
+                    </span>
                     {column.mine && <span className="sr-only">votre colonne</span>}
                   </span>
                 </th>
@@ -366,6 +411,10 @@ export function ScoreGrid({
           {renderSum('Total', (totals) => totals.total, 'fort')}
         </tbody>
       </table>
+
+      {/* La bulle vit hors du tableau : posée dedans, le défilement horizontal
+          la rognerait au premier bord venu. */}
+      <SlotTipLayer tip={tip.tip} options={game.options} />
     </div>
   );
 }

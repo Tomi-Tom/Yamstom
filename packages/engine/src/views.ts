@@ -48,14 +48,26 @@ export interface GameView {
   myTurn: boolean;
   /** Cases où ce siège a le droit d'inscrire maintenant. */
   writable: Slot[];
-  /** Ce que rapporterait chaque case libre avec la main courante (R136). */
+  /**
+   * Ce que la main courante rapporterait dans la grille du joueur qui joue.
+   *
+   * Calculé sur **sa** feuille et destiné à **sa** colonne, pas à la mienne.
+   * L'aperçu servait d'abord à occuper celui qui attend en lui montrant ce que
+   * la main de l'autre donnerait chez lui — mais c'est une question qu'on ne se
+   * pose pas à une vraie table. Ce qu'on regarde quand quelqu'un vient de
+   * lancer, c'est ce que *lui* peut en faire : ses cases encore libres, et
+   * combien chacune lui rapporterait. Le siège concerné est `previewSeat`.
+   */
   preview: Partial<Record<Slot, number>>;
+  /** Le siège auquel `preview` s'applique : celui qui a la main. */
+  previewSeat: number;
 }
 
 export function viewFor(state: GameState, seat: number): GameView {
   const { options } = state;
   const totals = totalsOf(state.players, options);
   const me = state.players[seat];
+  const active = state.players[state.current];
   const slots = slotsFor(options);
 
   // Tout est copié : la vue part sur le réseau et peut être manipulée par le
@@ -88,9 +100,12 @@ export function viewFor(state: GameState, seat: number): GameView {
     writable: me !== undefined && state.current === seat && state.rolls > 0
       ? writableSlots(me.sheet, options)
       : [],
-    // L'aperçu est calculé pour le destinataire, quel que soit le joueur actif :
-    // regarder ce que la main de l'autre donnerait dans SA propre grille est
-    // exactement ce qu'on fait autour d'une vraie table.
-    preview: me !== undefined ? previewFor(me.sheet, state.dice, options, state.rolls) : {},
+    // L'aperçu appartient à celui qui a la main, et se lit dans sa colonne.
+    // Le calculer sur la feuille du destinataire donnait des chiffres qui ne
+    // correspondaient à aucun coup jouable : les dés étaient à l'autre bout de
+    // la table, et les cases affichées étaient les miennes.
+    preview:
+      active !== undefined ? previewFor(active.sheet, state.dice, options, state.rolls) : {},
+    previewSeat: state.current,
   };
 }

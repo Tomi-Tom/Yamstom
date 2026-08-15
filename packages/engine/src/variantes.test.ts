@@ -179,15 +179,45 @@ describe('la vue (R136, R137)', () => {
     expect(view.preview.yams).toBe(0);
   });
 
-  it('chacun voit ce que la main courante donnerait dans SA grille', () => {
-    // Le siège 1 ne joue pas, mais il doit pouvoir se projeter : c'est ce qu'on
-    // fait autour d'une vraie table en regardant tomber les dés du voisin.
+  it('l’aperçu décrit la grille de celui qui joue, pas celle qui regarde', () => {
+    // Ce qu'on regarde quand le voisin vient de lancer, c'est ce que *lui* peut
+    // en faire. Un aperçu calculé sur ma propre feuille affichait des chiffres
+    // qui ne correspondaient à aucun coup jouable : les dés étaient à l'autre
+    // bout de la table, et les cases proposées étaient les miennes.
     const state = withDice(start(), [6, 6, 6, 6, 6]);
     const spectator = viewFor(state, 1);
     expect(spectator.myTurn).toBe(false);
+    expect(spectator.previewSeat).toBe(0);
     expect(spectator.preview.yams).toBe(50);
     // En revanche il n'a le droit d'inscrire nulle part.
     expect(spectator.writable).toEqual([]);
+  });
+
+  it('l’aperçu ne tient pas compte des cases déjà remplies de celui qui joue', () => {
+    // Le siège 0 a déjà posé son Yams : la case ne doit plus apparaître dans
+    // l'aperçu, quelle que soit la personne qui regarde.
+    const state = withDice(start(), [6, 6, 6, 6, 6]);
+    const played: GameState = {
+      ...state,
+      players: state.players.map((entry, index) =>
+        index === 0 ? { ...entry, sheet: { ...entry.sheet, yams: 50 } } : entry,
+      ),
+    };
+    const spectator = viewFor(played, 1);
+    expect(spectator.previewSeat).toBe(0);
+    expect(spectator.preview.yams).toBeUndefined();
+    // Et le spectateur, lui, a toujours sa propre case Yams libre.
+    expect(spectator.players[1]?.sheet.yams).toBeUndefined();
+  });
+
+  it('les deux vues d’une même partie décrivent le même aperçu', () => {
+    // L'aperçu est une information publique : le joueur actif et celui qui
+    // regarde doivent voir exactement les mêmes chiffres, au même endroit.
+    const state = withDice(start(), [3, 3, 3, 5, 5]);
+    const active = viewFor(state, 0);
+    const spectator = viewFor(state, 1);
+    expect(active.preview).toEqual(spectator.preview);
+    expect(active.previewSeat).toBe(spectator.previewSeat);
   });
 
   it('la vue est entièrement détachée de l’état', () => {

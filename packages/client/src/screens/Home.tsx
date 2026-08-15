@@ -13,6 +13,7 @@ import { DEFAULT_OPTIONS } from '@yamstom/engine';
 
 import { SPRING } from '../anim/tokens.js';
 import { BackToHub } from '../components/BackToHub.js';
+import { ThemeToggle } from '../components/ThemeToggle.js';
 import { createTable, joinTable } from '../lib/actions.js';
 import { loadName, MAX_NAME_LENGTH } from '../lib/identity.js';
 import { CODE_LENGTH } from '../lib/router.js';
@@ -55,7 +56,10 @@ export function Home({ initialCode }: { initialCode: string }) {
         transition={SPRING.panel}
         className="sheet ruled margin-rule relative z-10 w-[min(27rem,100%)] p-7 pl-9"
       >
-        <BackToHub className="absolute top-5 right-5" />
+        <div className="absolute top-5 right-5 flex items-center gap-2">
+          <ThemeToggle />
+          <BackToHub />
+        </div>
 
         <Hand />
 
@@ -139,7 +143,7 @@ function Hand() {
           transition={{ ...SPRING.badge, delay: 0.05 * index }}
           className="grid size-8 grid-cols-3 grid-rows-3 gap-px rounded-[5px] p-1.5"
           style={{
-            background: 'linear-gradient(160deg, #fffdf8 0%, #f0e7d5 100%)',
+            background: 'linear-gradient(160deg, var(--paper-mine) 0%, var(--color-paper-200) 100%)',
             border: '1px solid var(--color-paper-400)',
             boxShadow: 'var(--lift-2)',
           }}
@@ -203,7 +207,7 @@ function Tab({
         <motion.span
           layoutId="home-tab"
           className="absolute inset-0 rounded-lg"
-          style={{ background: '#fffdf7', boxShadow: 'var(--lift-1)' }}
+          style={{ background: 'var(--paper-mine)', boxShadow: 'var(--lift-1)' }}
           transition={SPRING.toggle}
         />
       )}

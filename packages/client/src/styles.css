@@ -65,22 +65,152 @@
   --feutre: #2f6b4f;
   --or: #a9812f;
 
-  /* Les six feutres. Doivent rester identiques à `SEATS` dans tokens.ts. */
+  /*
+   * Les six feutres, et pour chacun ses trois déclinaisons.
+   *
+   * `shade` sert au texte posé sur le papier, `wash` à teinter une zone sans la
+   * salir, `ink` à écrire *sur* la pastille de couleur pleine. `tokens.ts` ne
+   * connaît que ces noms : c'est ce qui permet au thème sombre de tout
+   * redéfinir sans toucher une ligne de TypeScript.
+   */
   --seat-0: #2f4a7a;
+  --seat-0-shade: #1e3054;
+  --seat-0-wash: rgb(47 74 122 / 0.09);
+  --seat-0-ink: #f6f1e6;
+
   --seat-1: #b4342a;
+  --seat-1-shade: #7c2019;
+  --seat-1-wash: rgb(180 52 42 / 0.09);
+  --seat-1-ink: #fdf3ec;
+
   --seat-2: #2f6b4f;
+  --seat-2-shade: #1d4633;
+  --seat-2-wash: rgb(47 107 79 / 0.09);
+  --seat-2-ink: #f3f7ef;
+
   --seat-3: #a9772a;
+  --seat-3-shade: #75501a;
+  --seat-3-wash: rgb(169 119 42 / 0.1);
+  --seat-3-ink: #fdf6e6;
+
   --seat-4: #6c3f6e;
+  --seat-4-shade: #48284a;
+  --seat-4-wash: rgb(108 63 110 / 0.09);
+  --seat-4-ink: #f9f0f8;
+
   --seat-5: #41565f;
+  --seat-5-shade: #28373d;
+  --seat-5-wash: rgb(65 86 95 / 0.1);
+  --seat-5-ink: #f0f5f7;
 
   /*
    * Les ombres d'une feuille posée sur une table, pas d'une carte en lévitation :
    * courtes, franches, presque sous l'objet.
    */
+  /*
+   * Les surfaces de la grille, nommées par leur rôle et non par leur teinte.
+   * Les composants ne connaissent plus que ces trois noms : le thème sombre
+   * les redéfinit d'un bloc, sans qu'aucun fichier TypeScript ne bouge.
+   */
+  --paper-mine: #fffdf7;
+  --paper-other: #fdfaf3;
+  /* Une case déjà jouée : le papier a bu l'encre. */
+  --paper-done: #f2e9d6;
+  --paper-desk: var(--color-paper-200);
+  --grain: 0.4;
+
   --lift-1: 0 1px 2px rgb(60 44 20 / 0.1);
   --lift-2: 0 1px 0 rgb(255 255 255 / 0.7), 0 2px 8px -2px rgb(60 44 20 / 0.18);
   --lift-3: 0 1px 0 rgb(255 255 255 / 0.8), 0 12px 28px -12px rgb(60 44 20 / 0.4);
   --press: inset 0 2px 4px rgb(60 44 20 / 0.16);
+}
+
+/**
+ * Le thème sombre : le même carnet, le soir, sous une lampe.
+ *
+ * Ce n'est pas une inversion mécanique des couleurs. Un carnet éteint n'est pas
+ * un carnet blanc dont on a baissé la luminosité : c'est du papier qui a viré
+ * au brun sombre, de l'encre devenue craie, et une réglure qui se lit en clair
+ * sur foncé. Les six feutres sont éclaircis d'autant, faute de quoi le bleu
+ * marine du premier siège disparaîtrait dans le fond.
+ *
+ * Deux réglages tiennent l'ensemble. Les ombres deviennent noires au lieu de
+ * brunes, sinon elles se voient comme des taches. Et le grain du sous-main est
+ * divisé par trois : sur un fond sombre, le bruit qui donnait de la matière au
+ * papier se met à grésiller.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-paper-50: #262019;
+  --color-paper-100: #201b15;
+  --color-paper-200: #161310;
+  --color-paper-300: #322a21;
+  --color-paper-400: #4d4234;
+  --color-paper-500: #6b5c48;
+
+  --ink-hi: #f2ece0;
+  --ink-mid: #cfc4b2;
+  --ink-lo: #a2947e;
+
+  --rule: rgb(242 236 224 / 0.16);
+  --rule-firm: rgb(242 236 224 / 0.3);
+  --rule-strong: rgb(242 236 224 / 0.55);
+
+  --bille: #8fb3ee;
+  --crayon: #ff8a7a;
+  --feutre: #6fd6a4;
+  --or: #e5bb62;
+
+  /*
+   * Les six feutres, remontés en clarté pour tenir sur le fond brun sombre.
+   *
+   * Le rapport s'inverse : `shade` devient **plus clair** que la teinte pleine,
+   * puisqu'il sert au texte posé sur un fond sombre, et `ink` devient sombre,
+   * puisqu'il s'écrit sur une pastille désormais claire. Garder les valeurs du
+   * thème clair rendait les noms des joueurs illisibles — bleu marine sur brun
+   * noir — ce qui est exactement ce qu'une identité de siège doit empêcher.
+   */
+  --seat-0: #7fa6e8;
+  --seat-0-shade: #a9c6f5;
+  --seat-0-wash: rgb(127 166 232 / 0.14);
+  --seat-0-ink: #10203a;
+
+  --seat-1: #f0776a;
+  --seat-1-shade: #ff9f94;
+  --seat-1-wash: rgb(240 119 106 / 0.14);
+  --seat-1-ink: #38100c;
+
+  --seat-2: #62c795;
+  --seat-2-shade: #8fdcb5;
+  --seat-2-wash: rgb(98 199 149 / 0.14);
+  --seat-2-ink: #0d2b1e;
+
+  --seat-3: #e0ab52;
+  --seat-3-shade: #f0c67e;
+  --seat-3-wash: rgb(224 171 82 / 0.14);
+  --seat-3-ink: #33230a;
+
+  --seat-4: #c08cc2;
+  --seat-4-shade: #d7addb;
+  --seat-4-wash: rgb(192 140 194 / 0.14);
+  --seat-4-ink: #2a1430;
+
+  --seat-5: #8fa8b4;
+  --seat-5-shade: #b3c6d0;
+  --seat-5-wash: rgb(143 168 180 / 0.14);
+  --seat-5-ink: #16232a;
+
+  --paper-mine: #2b241c;
+  --paper-other: #221d17;
+  --paper-done: #3a3227;
+  --paper-desk: #161310;
+  --grain: 0.14;
+
+  --lift-1: 0 1px 2px rgb(0 0 0 / 0.5);
+  --lift-2: 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 10px -2px rgb(0 0 0 / 0.6);
+  --lift-3: 0 1px 0 rgb(255 255 255 / 0.06), 0 14px 32px -12px rgb(0 0 0 / 0.75);
+  --press: inset 0 2px 5px rgb(0 0 0 / 0.5);
 }
 
 * {
@@ -97,7 +227,8 @@ body {
   margin: 0;
   font-family: var(--font-sans);
   color: var(--ink-hi);
-  background: var(--color-paper-200);
+  background: var(--paper-desk);
+  transition: background 260ms ease, color 260ms ease;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
 }
@@ -126,7 +257,7 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.4;
+  opacity: var(--grain);
   mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.28'/%3E%3C/svg%3E");
 }
@@ -141,6 +272,7 @@ body {
   position: relative;
   background:
     linear-gradient(180deg, var(--color-paper-50) 0%, var(--color-paper-100) 100%);
+  transition: background 260ms ease, border-color 260ms ease;
   border: 1px solid var(--color-paper-300);
   border-radius: 3px;
   box-shadow: var(--lift-3);
@@ -169,13 +301,13 @@ body {
  * d'ombre. C'est une zone de la feuille, pas un objet posé dessus.
  */
 .card {
-  background: rgb(255 253 247 / 0.72);
+  background: color-mix(in srgb, var(--paper-mine) 78%, transparent);
   border: 1px solid var(--rule);
   border-radius: 10px;
 }
 
 .card-sunk {
-  background: rgb(226 213 187 / 0.34);
+  background: color-mix(in srgb, var(--color-paper-300) 40%, transparent);
   border: 1px solid var(--rule);
   border-radius: 10px;
   box-shadow: var(--press);
@@ -228,7 +360,7 @@ body {
 
 /** Bouton discret : un trait au crayon, rien de plus. */
 .btn-quiet {
-  background: rgb(255 253 247 / 0.7);
+  background: color-mix(in srgb, var(--paper-mine) 70%, transparent);
   color: var(--ink-mid);
   border: 1px solid var(--rule-firm);
   border-radius: 10px;
@@ -236,7 +368,7 @@ body {
 }
 
 .btn-quiet:hover:not(:disabled) {
-  background: #fffdf7;
+  background: var(--paper-mine);
   color: var(--ink-hi);
 }
 
@@ -413,4 +545,411 @@ button:not(:disabled) {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ======================================================================
+   Le nom d'une case, et son explication
+   ====================================================================== */
+
+/**
+ * Le nom est cliquable, mais ne doit pas ressembler à un bouton.
+ *
+ * C'est une étiquette de tableau : lui donner un cadre en ferait un contrôle,
+ * et treize contrôles alignés donneraient l'impression qu'il faut cliquer
+ * quelque part pour jouer. Le point d'interrogation ne se montre qu'au survol.
+ */
+.slot-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: 100%;
+  padding: 0.55rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: help;
+}
+
+.slot-help {
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+  background: var(--rule);
+  color: var(--ink-lo);
+  font-size: 0.6rem;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.slot-name:hover .slot-help,
+.slot-name:focus-visible .slot-help {
+  opacity: 1;
+  background: var(--bille);
+  color: var(--color-paper-50);
+}
+
+.slot-name:focus-visible {
+  outline: 2px solid var(--bille);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+/* --- La bulle ---------------------------------------------------------- */
+
+.tip {
+  position: fixed;
+  z-index: 60;
+  padding: 0.7rem 0.8rem;
+  border-radius: 10px;
+  background: var(--color-paper-50);
+  box-shadow:
+    inset 0 0 0 1px var(--rule-firm),
+    var(--lift-3);
+  pointer-events: none;
+}
+
+.tip-title {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--ink-hi);
+}
+
+.tip-rule {
+  margin: 0.2rem 0 0.6rem;
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: var(--ink-mid);
+}
+
+.tip-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--paper-done) 70%, transparent);
+}
+
+.tip-line + .tip-line {
+  margin-top: 0.3rem;
+}
+
+/* Le contre-exemple est en retrait : c'est une nuance, pas la règle. */
+.tip-line--miss {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--rule);
+  opacity: 0.75;
+}
+
+.tip-points {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--feutre);
+  white-space: nowrap;
+}
+
+.tip-points--zero {
+  color: var(--ink-lo);
+}
+
+.tip-unit {
+  font-size: 0.66rem;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+/**
+ * Le dé de l'explication : un pictogramme, pas un objet.
+ *
+ * Les dés hors combinaison sont pâles et de travers. C'est la seule chose que
+ * l'œil lit avant le texte, et elle suffit à distinguer un brelan d'un carré.
+ */
+.tip-die {
+  display: block;
+  width: 1.55rem;
+  height: 1.55rem;
+  padding: 0.15rem;
+  border-radius: 5px;
+  background: var(--color-paper-50);
+  box-shadow:
+    inset 0 0 0 1.5px var(--ink-hi),
+    var(--lift-1);
+  transition: opacity 160ms ease;
+}
+
+.tip-die[data-dim='true'] {
+  opacity: 0.34;
+  box-shadow: inset 0 0 0 1.5px var(--ink-lo);
+}
+
+.tip-die-face {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  place-items: center;
+}
+
+.tip-pip {
+  display: block;
+  width: 0.24rem;
+  height: 0.24rem;
+  border-radius: 999px;
+  background: var(--ink-hi);
+}
+
+/* ======================================================================
+   La bande des sièges
+   ----------------------------------------------------------------------
+   Les cadres portent le nom, le score et le temps : ce sont les trois seules
+   informations qu'on cherche en levant les yeux de sa grille. Ils avaient la
+   taille d'une étiquette ; ils ont maintenant celle d'une carte de joueur, et
+   celui qui a la main sort franchement du lot.
+   ====================================================================== */
+
+.seat-strip {
+  padding-top: 0.15rem;
+}
+
+.seat-card {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.6rem;
+  overflow: hidden;
+  padding: 0.5rem 0.8rem 0.6rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--paper-mine) 70%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--rule),
+    var(--lift-1);
+  opacity: 0.86;
+  transition:
+    transform 240ms cubic-bezier(0.2, 0.9, 0.3, 1),
+    box-shadow 240ms ease,
+    background 240ms ease,
+    opacity 240ms ease;
+}
+
+.seat-card--mine {
+  opacity: 1;
+}
+
+/**
+ * Le siège qui a la main.
+ *
+ * Il monte d'un cran, prend la teinte du joueur et un liseré plein. Sans ce
+ * relief, on cherchait qui jouait en lisant les six cartes l'une après l'autre
+ * — ce qui est exactement le genre de recherche qu'une bande de sièges existe
+ * pour éviter.
+ */
+.seat-card--active {
+  opacity: 1;
+  transform: translateY(-2px);
+  background:
+    linear-gradient(0deg, var(--seat-wash), var(--seat-wash)),
+    var(--paper-mine);
+  box-shadow:
+    inset 0 0 0 2px var(--seat-color),
+    var(--lift-2);
+}
+
+.seat-mark {
+  width: 1.9rem;
+  height: 1.9rem;
+  font-size: 0.75rem;
+  transition: transform 240ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.seat-card--active .seat-mark {
+  transform: scale(1.1);
+}
+
+.seat-name {
+  font-size: 0.82rem;
+}
+
+.seat-score {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.seat-unit {
+  font-size: 0.66rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+/* --- Le temps ----------------------------------------------------------- */
+
+/**
+ * Le compte à rebours, affiché dès qu'il court.
+ *
+ * Il n'apparaissait que dans les dix dernières secondes, ce qui surprend au
+ * lieu d'avertir : on découvrait qu'on était chronométré au moment où il était
+ * trop tard pour en tenir compte.
+ */
+.seat-clock {
+  display: grid;
+  place-items: center;
+  min-width: 2.6rem;
+  margin-left: auto;
+  padding: 0.2rem 0.45rem;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--ink-hi) 8%, transparent);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.seat-clock-value {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--ink-mid);
+  font-variant-numeric: tabular-nums;
+}
+
+.seat-clock--urgent {
+  background: color-mix(in srgb, var(--crayon) 16%, transparent);
+  box-shadow: inset 0 0 0 1px var(--crayon);
+  animation: clockPulse 1s ease-in-out infinite;
+}
+
+.seat-clock--urgent .seat-clock-value {
+  color: var(--crayon);
+}
+
+@keyframes clockPulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+.seat-gauge {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--ink-hi) 10%, transparent);
+}
+
+.seat-gauge-fill {
+  display: block;
+  height: 100%;
+  transition: width 240ms linear;
+}
+
+/* ======================================================================
+   L'avancement d'une colonne
+   ====================================================================== */
+
+.col-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12rem;
+  width: 100%;
+}
+
+.col-progress-bar {
+  display: block;
+  width: 2.6rem;
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink-hi) 12%, transparent);
+  overflow: hidden;
+}
+
+.col-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 300ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.col-progress-text {
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: var(--ink-lo);
+}
+
+/* ======================================================================
+   Le bouton de thème
+   ====================================================================== */
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.6rem;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper-mine) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--rule-firm);
+  color: var(--ink-mid);
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 160ms ease, box-shadow 160ms ease, transform 120ms ease;
+}
+
+.theme-toggle:hover {
+  color: var(--ink-hi);
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+}
+
+.theme-toggle:active {
+  transform: translateY(1px);
+}
+
+/* La ligne d'une case survolée se détache : on suit sa ligne du regard. */
+.row-slot:hover td,
+.row-slot:hover th {
+  background-color: color-mix(in srgb, var(--bille) 5%, transparent);
+}
+
+/* ======================================================================
+   Ce que le thème sombre doit reprendre à la main
+   ----------------------------------------------------------------------
+   Presque tout suit les variables. Restent trois endroits où une valeur
+   claire était écrite en dur parce qu'elle n'avait qu'un usage.
+   ====================================================================== */
+
+/* Le tampon du code : l'encre bleue ne tient pas sur du brun noir. */
+:root[data-theme='dark'] .stamp {
+  color: var(--bille);
+  text-shadow: 0 0 8px rgb(143 179 238 / 0.25);
+}
+
+/**
+ * Le grain du sous-main change de mode.
+ *
+ * En `multiply` sur un fond sombre, le bruit disparaît complètement — la
+ * texture du papier s'évanouit et le fond devient un aplat mort. En `overlay`,
+ * il éclaircit très légèrement et la matière revient.
+ */
+:root[data-theme='dark'] .desk::before {
+  mix-blend-mode: overlay;
+}
+
+/**
+ * Les dés gardent leur ivoire dans les deux thèmes.
+ *
+ * Un dé est un objet posé sur la table, pas une surface de l'interface : il
+ * n'a aucune raison de changer de couleur parce que la lampe est éteinte. Ce
+ * qui change, c'est ce qu'il y a autour.
+ */
+:root[data-theme='dark'] .die-btn {
+  filter: brightness(0.94) saturate(0.96);
 }

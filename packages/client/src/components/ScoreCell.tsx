@@ -1,11 +1,12 @@
 /**
  * Une case de la grille.
  *
- * Elle a trois vies. Vide et sans main sur le tapis, elle ne dit rien. Vide avec
- * une main sur le tapis, elle dit ce que cette main y rapporterait — en encre
- * pâle, y compris quand c'est un autre qui joue, parce que c'est exactement le
- * calcul qu'on fait autour d'une vraie table pendant le tour du voisin. Remplie,
- * elle porte un chiffre d'encre franche, et elle ne changera plus jamais (R4).
+ * Elle a trois vies. Vide et sans main sur le tapis, elle ne dit rien. Vide dans
+ * la colonne de celui qui joue, elle dit ce que sa main y rapporterait, en encre
+ * pâle : c'est exactement le calcul qu'on fait autour d'une vraie table en
+ * regardant tomber les dés du voisin — sur *sa* feuille, pas sur la sienne.
+ * Remplie, elle porte un chiffre d'encre franche, et elle ne changera plus
+ * jamais (R4).
  *
  * Ce qu'elle ne fait **jamais** : désigner la case la plus rentable. Afficher un
  * fait arithmétique vérifiable — « ici, cette main vaut 24 » — n'est pas jouer à
@@ -28,9 +29,24 @@ import type { Slot } from '@yamstom/engine';
 import { SPRING, type SeatIdentity } from '../anim/tokens.js';
 import { cellTone, slotPhrase } from '../lib/table.js';
 
-/** Papier plein : une case collante doit être opaque, sinon elle laisse défiler dessous. */
-const PAPER_MINE = '#fffdf7';
-const PAPER_OTHER = '#fdfaf3';
+/**
+ * Papier plein : une case collante doit être opaque, sinon elle laisse défiler
+ * dessous. Les teintes vivent dans la feuille de style, pour que le thème
+ * sombre les reprenne sans repasser par ici.
+ */
+const PAPER_MINE = 'var(--paper-mine)';
+const PAPER_OTHER = 'var(--paper-other)';
+
+/**
+ * Le fond d'une case déjà remplie.
+ *
+ * C'est la distinction qui manquait le plus : entre un 24 inscrit et une case
+ * vide, il n'y avait que la présence d'un chiffre, et il fallait lire la grille
+ * case par case pour savoir où l'on en était. Un aplat léger suffit à faire
+ * apparaître d'un coup d'œil ce qui est joué et ce qui reste à jouer — sur sa
+ * propre colonne comme sur celle du voisin.
+ */
+const PAPER_DONE = 'var(--paper-done)';
 
 /**
  * L'encre des aperçus : un gris chaud, celui du crayon de papier.
@@ -53,9 +69,14 @@ export interface ScoreCellProps {
   slot: Slot;
   /** Ce que la grille affichée porte : `shownSheets`, jamais l'état serveur. */
   value: number | undefined;
-  /** Ce que la main courante rapporterait ici. Ma colonne seulement. */
+  /**
+   * Ce que la main courante rapporterait ici.
+   *
+   * Renseigné pour la seule colonne de celui qui a la main : ce sont ses dés et
+   * ses cases libres. La grille s'en charge, la cellule n'a plus à trancher.
+   */
   preview: number | undefined;
-  /** Colonne du joueur local : la seule qui porte des aperçus et des clics. */
+  /** Colonne du joueur local : la seule qui accepte un clic. */
   mine: boolean;
   /** Le moteur accepterait une inscription ici, maintenant. */
   writable: boolean;
@@ -93,7 +114,10 @@ export function ScoreCell({
   identity,
   onActivate,
 }: ScoreCellProps): JSX.Element {
-  const tone = cellTone(value, mine ? preview : undefined);
+  // L'aperçu n'est plus filtré ici : la grille ne le passe qu'à la colonne de
+  // celui qui a la main. Le refiltrer sur `mine` le faisait disparaître dès que
+  // le joueur actif était quelqu'un d'autre — c'est-à-dire la plupart du temps.
+  const tone = cellTone(value, preview);
   const live = writable && !frozen;
   const name = slotPhrase(slot);
 
@@ -135,7 +159,8 @@ export function ScoreCell({
       </span>
     );
 
-  const base = mine ? PAPER_MINE : PAPER_OTHER;
+  const done = tone === 'ecrite' || tone === 'barree';
+  const base = done ? PAPER_DONE : mine ? PAPER_MINE : PAPER_OTHER;
   const surface = armed
     ? wash('rgb(180 52 42 / 0.14)', base)
     : live

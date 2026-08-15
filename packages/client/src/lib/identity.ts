@@ -10,6 +10,7 @@
 const NAME_KEY = 'yamstom.name';
 const TOKENS_KEY = 'yamstom.tokens';
 const NUMERALS_KEY = 'yamstom.diceNumerals';
+const THEME_KEY = 'yamstom.theme';
 
 /** Longueur maximale d'un pseudo, alignée sur ce que le serveur conserve. */
 export const MAX_NAME_LENGTH = 16;
@@ -85,4 +86,41 @@ export function loadDiceNumerals(): boolean {
 
 export function saveDiceNumerals(value: boolean): void {
   write(NUMERALS_KEY, value);
+}
+
+/* ------------------------------------------------------------------ */
+/* Le thème                                                            */
+/* ------------------------------------------------------------------ */
+
+export type Theme = 'light' | 'dark';
+
+/**
+ * Le thème choisi, ou celui du système tant que rien n'a été choisi.
+ *
+ * Ne rien stocker par défaut est délibéré : quelqu'un qui bascule son système
+ * en sombre le soir doit voir Yamstom suivre, sans avoir à y penser. Le
+ * stockage n'apparaît qu'au premier clic sur le bouton, et il gagne à partir de
+ * ce moment-là — un choix explicite prime sur une préférence générale.
+ */
+export function loadTheme(): Theme {
+  const stored = read<unknown>(THEME_KEY, null);
+  if (stored === 'light' || stored === 'dark') return stored;
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'light';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+export function saveTheme(theme: Theme): void {
+  write(THEME_KEY, theme);
+}
+
+/** Vrai tant que le joueur n'a rien choisi : on suit alors le système. */
+export function themeIsAutomatic(): boolean {
+  const stored = read<unknown>(THEME_KEY, null);
+  return stored !== 'light' && stored !== 'dark';
+}
+
+/** Applique le thème au document. C'est le seul endroit qui touche au DOM. */
+export function applyTheme(theme: Theme): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.theme = theme;
 }

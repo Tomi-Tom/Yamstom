@@ -63,7 +63,7 @@ export function SeatBar({
 
   return (
     <div className="flex flex-col gap-2">
-      <ul className="flex gap-2 overflow-x-auto pb-1">
+      <ul className="seat-strip flex gap-2 overflow-x-auto pb-1">
         {game.players.map((player) => {
           const seat = player.seat;
           const identity = seatOf(seat);
@@ -81,26 +81,23 @@ export function SeatBar({
             <li
               key={seat}
               ref={active ? activeRef : undefined}
-              className="card relative flex shrink-0 items-center gap-2 overflow-hidden px-2.5 py-1.5"
+              className={`seat-card${active ? ' seat-card--active' : ''}${mine ? ' seat-card--mine' : ''}`}
               style={{
-                background: active ? identity.wash : 'rgb(255 253 247 / 0.6)',
-                boxShadow: active
-                  ? `inset 0 0 0 2px ${identity.color}`
-                  : 'inset 0 0 0 1px var(--rule)',
-                opacity: active || mine ? 1 : 0.82,
+                ['--seat-color' as string]: identity.color,
+                ['--seat-wash' as string]: identity.wash,
               }}
             >
               <span
-                className={`motif motif-${identity.motif} grid size-7 shrink-0 place-items-center rounded-full text-[11px] font-bold`}
+                className={`motif motif-${identity.motif} seat-mark grid shrink-0 place-items-center rounded-full font-bold`}
                 style={{ background: identity.color, color: identity.ink }}
               >
                 <span className="relative z-10">{identity.mark}</span>
               </span>
 
-              <span className="flex flex-col leading-tight">
+              <span className="flex min-w-0 flex-col leading-tight">
                 <span className="flex items-center gap-1">
                   <span
-                    className="max-w-[7rem] truncate text-xs font-bold"
+                    className="seat-name max-w-[7rem] truncate font-bold"
                     style={{ color: identity.shade }}
                   >
                     {nameAtSeat(room, seat)}
@@ -114,35 +111,33 @@ export function SeatBar({
                   {info?.standIn === true && <Tag>Remplacé</Tag>}
                   {info !== undefined && !info.connected && !info.isBot && <Tag>Absent</Tag>}
                 </span>
-                <span className="tnum text-[11px] font-bold" style={{ color: 'var(--ink-mid)' }}>
-                  {totals.total} pt{totals.total > 1 ? 's' : ''}
+                <span className="tnum seat-score" style={{ color: 'var(--ink-mid)' }}>
+                  {totals.total}
+                  <span className="seat-unit"> pt{totals.total > 1 ? 's' : ''}</span>
                 </span>
               </span>
 
-              {/* La minuterie du seul siège qui a quelque chose à décider. */}
+              {/*
+                La minuterie, affichée dès qu'elle court et non plus dans les
+                dix dernières secondes. Un compte à rebours qui n'apparaît qu'à
+                la fin surprend au lieu d'avertir : on découvre qu'on était
+                chronométré au moment où il est trop tard pour en tenir compte.
+              */}
               {active && remaining !== null && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-1"
-                  style={{ background: 'rgb(60 44 20 / 0.1)' }}
-                >
-                  <span
-                    className="block h-full"
-                    style={{
-                      width: `${String(Math.round((1 - ratio) * 100))}%`,
-                      background: urgent ? 'var(--crayon)' : identity.color,
-                      transition: 'width 240ms linear',
-                    }}
-                  />
+                <span className={`seat-clock${urgent ? ' seat-clock--urgent' : ''}`}>
+                  <span className="tnum seat-clock-value">{formatCountdown(remaining)}</span>
                 </span>
               )}
 
-              {active && remaining !== null && remaining <= 10_000 && (
-                <span
-                  className="tnum ml-1 shrink-0 text-xs font-bold"
-                  style={{ color: urgent ? 'var(--crayon)' : 'var(--ink-mid)' }}
-                >
-                  {formatCountdown(remaining)}
+              {active && remaining !== null && (
+                <span aria-hidden="true" className="seat-gauge">
+                  <span
+                    className="seat-gauge-fill"
+                    style={{
+                      width: `${String(Math.round((1 - ratio) * 100))}%`,
+                      background: urgent ? 'var(--crayon)' : identity.color,
+                    }}
+                  />
                 </span>
               )}
             </li>

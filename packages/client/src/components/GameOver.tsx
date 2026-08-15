@@ -79,7 +79,7 @@ export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JS
             key={entry.seat}
             className="flex items-center gap-2 rounded-lg px-2 py-1.5"
             style={{
-              background: entry.won ? 'rgb(169 129 47 / 0.12)' : 'rgb(255 253 247 / 0.65)',
+              background: entry.won ? 'rgb(169 129 47 / 0.12)' : 'color-mix(in srgb, var(--paper-mine) 65%, transparent)',
               boxShadow: entry.won
                 ? 'inset 0 0 0 1px rgb(169 129 47 / 0.5)'
                 : 'inset 0 0 0 1px var(--rule)',

@@ -39,6 +39,7 @@ import {
 
 import { OPTION_LIST, seatOf, SPRING, YAMS_MS } from '../anim/tokens.js';
 import { BonusGauge } from '../components/BonusGauge.js';
+import { ThemeToggle } from '../components/ThemeToggle.js';
 import { DiceScene } from '../components/DiceScene.js';
 import { GameOver } from '../components/GameOver.js';
 import { ScoreGrid, totalsOfSheet } from '../components/ScoreGrid.js';
@@ -254,6 +255,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
                 Mais c'est irréversible, et une partie à six dure une demi-heure :
                 ce bouton, haut à droite, est exactement là où l'on clique par
                 réflexe pour fermer quelque chose. Il demande donc deux fois. */}
+            <ThemeToggle />
             {leaving ? (
               <span className="flex items-center gap-1.5">
                 <span className="text-[11px] font-bold" style={{ color: 'var(--crayon)' }}>
@@ -384,7 +386,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
             exit={{ opacity: 0 }}
             aria-hidden="true"
             className="pointer-events-none fixed inset-0 z-90 grid place-items-center"
-            style={{ background: 'rgb(253 250 243 / 0.72)' }}
+            style={{ background: 'color-mix(in srgb, var(--paper-other) 72%, transparent)' }}
           >
             <motion.div
               initial={{ scale: 1.5, rotate: -8, opacity: 0 }}
@@ -443,7 +445,7 @@ function OpponentDigest({
             key={player.seat}
             className="flex items-center gap-2 rounded-lg px-2 py-1.5"
             style={{
-              background: active ? identity.wash : 'rgb(255 253 247 / 0.6)',
+              background: active ? identity.wash : 'color-mix(in srgb, var(--paper-mine) 60%, transparent)',
               boxShadow: active
                 ? `inset 0 0 0 1px ${identity.color}`
                 : 'inset 0 0 0 1px var(--rule)',

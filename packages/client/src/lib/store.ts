@@ -32,7 +32,14 @@ import {
 
 import { SLOT_COPY } from '../anim/tokens.js';
 import { nextClockOffset } from './clock.js';
-import { loadDiceNumerals, saveDiceNumerals } from './identity.js';
+import {
+  applyTheme,
+  loadDiceNumerals,
+  loadTheme,
+  saveDiceNumerals,
+  saveTheme,
+  type Theme,
+} from './identity.js';
 import type { Beat } from './queue.js';
 import { enumerate } from './table.js';
 
@@ -116,12 +123,14 @@ interface StoreState {
 
   /** Préférence locale : chiffres surimprimés sur les dés, en plus des points. */
   diceNumerals: boolean;
+  theme: Theme;
 
   setConnected: (connected: boolean) => void;
   setPlayerId: (playerId: string | null) => void;
   setSyncing: (syncing: boolean) => void;
   setFirstRollStuck: (stuck: boolean) => void;
   setDiceNumerals: (value: boolean) => void;
+  setTheme: (theme: Theme) => void;
   pushNotice: (message: string, tone?: 'info' | 'error') => void;
   dismissNotice: (id: number) => void;
   dismissAnnouncement: (id: number) => void;
@@ -182,6 +191,7 @@ export const useStore = create<StoreState>((set) => ({
   live: null,
 
   diceNumerals: loadDiceNumerals(),
+  theme: loadTheme(),
 
   setConnected: (connected) => set({ connected }),
   setPlayerId: (playerId) => set({ playerId }),
@@ -191,6 +201,12 @@ export const useStore = create<StoreState>((set) => ({
   setDiceNumerals: (value) => {
     saveDiceNumerals(value);
     set({ diceNumerals: value });
+  },
+
+  setTheme: (theme) => {
+    saveTheme(theme);
+    applyTheme(theme);
+    set({ theme });
   },
 
   // Un joueur qui s'acharne sur une action interdite ne doit pas noyer l'écran :

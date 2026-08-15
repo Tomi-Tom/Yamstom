@@ -74,8 +74,8 @@ export function FaceCounters({
             onClick={() => onToggleFace(tally.face)}
             className="flex min-h-9 items-center gap-1 rounded-lg px-1.5 py-1.5 transition"
             style={{
-              background: tally.all ? 'var(--bille)' : 'rgb(255 253 247 / 0.72)',
-              color: tally.all ? '#fdfaf3' : absent ? 'var(--color-ink-300)' : 'var(--ink-hi)',
+              background: tally.all ? 'var(--bille)' : 'color-mix(in srgb, var(--paper-mine) 72%, transparent)',
+              color: tally.all ? 'var(--paper-other)' : absent ? 'var(--color-ink-300)' : 'var(--ink-hi)',
               boxShadow: tally.all
                 ? 'inset 0 1px 3px rgb(0 0 0 / 0.32)'
                 : 'inset 0 0 0 1px var(--rule-firm)',

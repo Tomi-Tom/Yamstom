@@ -160,7 +160,7 @@ export function DiceScene({
       aria-label="Les dés"
       className="card relative flex flex-col gap-3 p-4"
       style={{
-        background: `linear-gradient(180deg, ${identity.wash}, transparent 55%), rgb(255 253 247 / 0.78)`,
+        background: `linear-gradient(180deg, ${identity.wash}, transparent 55%), color-mix(in srgb, var(--paper-mine) 78%, transparent)`,
         boxShadow: `inset 0 0 0 2px ${identity.color}, var(--lift-1)`,
       }}
     >
