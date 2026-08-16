@@ -15,7 +15,15 @@
  * Aucune n'est décorative.
  */
 
-import { FACE_OF, isUpperSlot, SLOTS, type GameEvent, type RoomOptions, type Slot } from '@yamstom/engine';
+import {
+  FACE_OF,
+  isUpperSlot,
+  SLOTS,
+  TEMPS_PAR_TOUR,
+  type GameEvent,
+  type RoomOptions,
+  type Slot,
+} from '@yamstom/engine';
 import type { Transition } from 'motion/react';
 
 /* ------------------------------------------------------------------ */
@@ -328,8 +336,20 @@ export const ALL_SLOTS: readonly Slot[] = SLOTS;
 /* Les huit options du salon                                           */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Les seules options qui se cochent.
+ *
+ * Depuis que le temps par tour existe, `RoomOptions` mélange des interrupteurs
+ * et un nombre. Ce type garde la table des variantes sur les seuls booléens :
+ * une option numérique glissée dedans ne compilerait pas, au lieu de rendre une
+ * case à cocher qui n'a pas de sens.
+ */
+export type ToggleKey = {
+  [K in keyof RoomOptions]: RoomOptions[K] extends boolean ? K : never;
+}[keyof RoomOptions];
+
 export interface OptionCopy {
-  id: keyof RoomOptions;
+  id: ToggleKey;
   /** Intitulé du réglage, au mot près celui de la table des règles (§7). */
   label: string;
   /** Une phrase qui dit ce que ce réglage change **réellement** dans la partie. */
@@ -431,3 +451,25 @@ export const OPTION_GROUPS: readonly OptionGroup[] = [
 
 /** Les huit options, à plat, dans l'ordre des groupes. */
 export const OPTION_LIST: readonly OptionCopy[] = OPTION_GROUPS.flatMap((group) => group.options);
+
+/* ------------------------------------------------------------------ */
+/* Le temps par tour                                                   */
+/* ------------------------------------------------------------------ */
+
+export interface TempsCopy {
+  value: number;
+  /** Ce qui s'écrit sur la pastille. */
+  label: string;
+}
+
+/**
+ * Les durées proposées, avec leur étiquette.
+ *
+ * L'ordre est celui de la liste du moteur, et « Aucun » vient en premier :
+ * c'est le réglage qu'on cherche quand on joue avec quelqu'un qui découvre, et
+ * le chercher au bout d'une rangée serait le cacher.
+ */
+export const TEMPS_CHOICES: readonly TempsCopy[] = TEMPS_PAR_TOUR.map((value) => ({
+  value,
+  label: value === 0 ? 'Aucun' : `${String(value)} s`,
+}));

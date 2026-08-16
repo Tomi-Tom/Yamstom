@@ -197,7 +197,15 @@ function DieBase({
       <span className="die-slot" aria-hidden="true" />
       <span className="die-shadow" aria-hidden="true" />
       <span className="die-3d" aria-hidden="true">
-        <span className="die-tilt">
+        {/*
+          Le rebond vit ici et la rotation dans le cube.
+          
+          Les deux ne peuvent pas partager une transformation : les images-clés
+          de la culbute réécrivent `transform` en entier, et y glisser un saut
+          obligerait à recalculer les rotations à chaque étape. Séparés, chacun
+          garde sa courbe — la rotation freine, le corps rebondit.
+        */}
+        <span className={`die-tilt${mode === 'culbute' ? ' is-landing' : ''}`}>
           <Cube
             key={cubeKey}
             value={value}

@@ -20,13 +20,15 @@
 
 .dice-table {
   /*
-   * Le cube fait 46 à 52 px, le bouton qui l'entoure 60 à 68 : la cible de 56 px
+   * Le cube fait 46 à 58 px, le bouton qui l'entoure 60 à 75 : la cible de 56 px
    * est un plancher d'accessibilité, et c'est le **bouton** qui doit l'atteindre,
    * pas le dessin. Les cinq dés doivent par ailleurs tenir sur une seule ligne —
    * un tapis qui se replie en deux rangées casse la lecture des positions, que
-   * R23 promet stables.
+   * R23 promet stables. C'est cette contrainte, et elle seule, qui plafonne la
+   * taille : cinq boutons de 1,3 dé plus leurs écarts doivent entrer dans la
+   * colonne des dés, large de 28 rem.
    */
-  --die: clamp(44px, 12vmin, 48px);
+  --die: clamp(46px, 13vmin, 58px);
   --half: calc(var(--die) / 2);
 
   --dice-face: #fbf6ea;
@@ -140,6 +142,72 @@
   display: block;
   transform: rotateX(-13deg) rotateY(-14deg);
   transform-style: preserve-3d;
+}
+
+/**
+ * Le dé qui retombe.
+ *
+ * La rotation seule donnait un dé qui tourne sur place puis s'arrête net : le
+ * mouvement était juste, il n'avait simplement pas de poids. Ici le dé arrive
+ * de haut, touche le tapis, rebondit une fois et se pose — ce qui prend
+ * exactement le même temps qu'avant, puisque c'est la durée du jet qui commande
+ * et qu'elle n'a pas bougé.
+ *
+ * Le tangage volontairement asymétrique du rebond (`-2deg` puis `1deg`) évite
+ * l'impression de ressort vertical, qui trahirait l'animation.
+ */
+.die-tilt.is-landing {
+  animation: yams-landing var(--tumble-ms, 450ms) var(--tumble-delay, 0ms)
+    cubic-bezier(0.3, 0.1, 0.2, 1) both;
+}
+
+@keyframes yams-landing {
+  0% {
+    transform: translateY(-46%) scale(0.86) rotateX(-13deg) rotateY(-14deg) rotateZ(-4deg);
+  }
+  52% {
+    transform: translateY(3%) scale(1.05) rotateX(-13deg) rotateY(-14deg) rotateZ(-2deg);
+  }
+  70% {
+    transform: translateY(-11%) scale(0.98) rotateX(-13deg) rotateY(-14deg) rotateZ(1deg);
+  }
+  86% {
+    transform: translateY(2%) scale(1.01) rotateX(-13deg) rotateY(-14deg) rotateZ(0deg);
+  }
+  100% {
+    transform: translateY(0) scale(1) rotateX(-13deg) rotateY(-14deg) rotateZ(0deg);
+  }
+}
+
+/**
+ * L'ombre suit la chute.
+ *
+ * Une ombre qui ne bouge pas pendant que le dé monte et retombe fait flotter le
+ * dé au-dessus d'une tache peinte. Elle se resserre et pâlit quand il est en
+ * l'air, s'élargit à l'impact, et reprend sa taille au repos.
+ */
+.die-btn:has(.die-tilt.is-landing) .die-shadow {
+  animation: yams-landing-shadow var(--tumble-ms, 450ms) var(--tumble-delay, 0ms)
+    cubic-bezier(0.3, 0.1, 0.2, 1) both;
+}
+
+@keyframes yams-landing-shadow {
+  0% {
+    opacity: 0.25;
+    transform: translateX(-50%) scaleX(0.55);
+  }
+  52% {
+    opacity: 1;
+    transform: translateX(-50%) scaleX(1.18);
+  }
+  70% {
+    opacity: 0.6;
+    transform: translateX(-50%) scaleX(0.82);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(-50%) scaleX(1);
+  }
 }
 
 /**
@@ -366,7 +434,9 @@
  */
 @media (prefers-reduced-motion: reduce) {
   .die-cube.is-spinning,
-  .die-cube.is-tumbling {
+  .die-cube.is-tumbling,
+  .die-tilt.is-landing,
+  .die-btn:has(.die-tilt.is-landing) .die-shadow {
     animation: none;
   }
 

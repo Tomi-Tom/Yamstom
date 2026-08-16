@@ -28,7 +28,17 @@ export const DEFAULT_OPTIONS: RoomOptions = {
   yamsSec: false,
   mulligan: false,
   departageEgalites: false,
+  tempsParTour: 45,
 };
+
+/**
+ * Les durées proposées, en secondes. `0` = pas de limite.
+ *
+ * Quarante-cinq secondes est la valeur d'origine, et reste le défaut : un tour
+ * de Yams, c'est jusqu'à trois lancers et un choix de case. En dessous de
+ * trente, on joue au chronomètre plus qu'aux dés.
+ */
+export const TEMPS_PAR_TOUR: readonly number[] = [0, 30, 45, 60, 90, 120];
 
 /** Les cases réellement en jeu, dans l'ordre canonique (R30, R112c). */
 export function slotsFor(options: RoomOptions): readonly Slot[] {

@@ -284,3 +284,43 @@ describe('le code imposé de l’extérieur', () => {
     expect(table.code).toMatch(/^[A-Z]{4}$/);
   });
 });
+
+describe('le temps par tour', () => {
+  /**
+   * On interroge la table, pas le message.
+   *
+   * `start` diffuse l'état **avant** d'armer la minuterie : le premier `sync`
+   * ne porte donc pas encore d'échéance, et c'est le suivant qui l'annonce.
+   * La table, elle, la retient dès l'armement.
+   */
+  it('arme une échéance quand la table en a réglé une', async () => {
+    const table = await openTable();
+    await manager.addBot('s-alice');
+    await manager.setOptions('s-alice', { tempsParTour: 30 });
+    await manager.start('s-alice');
+
+    const room = await manager.peek(table.code);
+    const active = room?.players.find((player) => player.turnDeadline !== null);
+    expect(active).toBeDefined();
+    expect((active?.turnDeadline ?? 0) - Date.now()).toBeGreaterThan(25_000);
+  });
+
+  it('n’en arme aucune quand la table joue sans limite', async () => {
+    const table = await openTable();
+    await manager.addBot('s-alice');
+    await manager.setOptions('s-alice', { tempsParTour: 0 });
+    await manager.start('s-alice');
+
+    const room = await manager.peek(table.code);
+    expect(room?.players.every((player) => player.turnDeadline === null)).toBe(true);
+  });
+
+  it('refuse une durée qui n’est pas au menu', async () => {
+    // Une milliseconde de tour ferait jouer le serveur à la place de tout le
+    // monde : une valeur hors liste retombe sur le défaut.
+    const table = await openTable();
+    await manager.setOptions('s-alice', { tempsParTour: 0.001 });
+    const room = await manager.peek(table.code);
+    expect(room?.options.tempsParTour).toBe(45);
+  });
+});

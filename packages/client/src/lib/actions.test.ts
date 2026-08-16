@@ -46,6 +46,7 @@ const OPTIONS: RoomOptions = {
   yamsSec: false,
   mulligan: false,
   departageEgalites: false,
+  tempsParTour: 45,
 };
 
 /** Une vue minimale : seuls les champs que `autoFirstRoll` regarde comptent. */

@@ -332,7 +332,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
           treize cases de grille avant d'atteindre le bouton de relance, c'est
           treize tabulations par tour pour qui ne navigue pas à la souris.
         */}
-        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_28rem]">
           {/* --- La scène, la jauge --------------------------------------- */}
           <div className="flex flex-col gap-3 lg:order-2 lg:sticky lg:top-4">
             {game.over ? (

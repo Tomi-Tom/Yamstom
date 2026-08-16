@@ -15,7 +15,7 @@ import { useState, type ReactNode } from 'react';
 
 import { slotsFor, type PlayerInfo, type RoomOptions, type RoomView } from '@yamstom/engine';
 
-import { OPTION_GROUPS, seatOf, SPRING } from '../anim/tokens.js';
+import { OPTION_GROUPS, seatOf, SPRING, TEMPS_CHOICES, type ToggleKey } from '../anim/tokens.js';
 import { BackToHub } from '../components/BackToHub.js';
 import { ThemeToggle } from '../components/ThemeToggle.js';
 import { addBot, leaveTable, removeBot, startGame, updateOptions } from '../lib/actions.js';
@@ -148,6 +148,8 @@ export function Lobby({ room }: { room: RoomView }) {
                 </div>
               </fieldset>
             ))}
+
+            <TurnClockPicker options={room.options} editable={isHost} />
           </div>
 
           {!isHost && (
@@ -331,7 +333,7 @@ function VariantToggle({
   options,
   editable,
 }: {
-  id: keyof RoomOptions;
+  id: ToggleKey;
   label: string;
   hint: string;
   options: RoomOptions;
@@ -372,6 +374,70 @@ function VariantToggle({
         </span>
       </span>
     </label>
+  );
+}
+
+/**
+ * Le temps laissé à chacun pour jouer son tour.
+ *
+ * Seule variante qui ne soit pas un interrupteur, et seule qui ne change pas
+ * les règles du Yams — uniquement le rythme de la table. D'où une rangée de
+ * pastilles plutôt qu'une case à cocher : on choisit une durée, on n'active
+ * pas une option.
+ *
+ * « Aucun » vient en premier parce que c'est le réglage qu'on cherche quand on
+ * joue avec quelqu'un qui découvre, et que le mettre au bout serait le cacher.
+ */
+function TurnClockPicker({ options, editable }: { options: RoomOptions; editable: boolean }) {
+  const current = options.tempsParTour;
+
+  return (
+    <fieldset className="border-0 p-0">
+      <legend className="flex items-baseline gap-2 pb-2">
+        <span className="text-sm font-bold">Le rythme</span>
+        <span className="text-xs" style={{ color: 'var(--ink-lo)' }}>
+          Combien de temps pour jouer son tour.
+        </span>
+      </legend>
+
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Temps par tour">
+        {TEMPS_CHOICES.map((choice) => {
+          const active = choice.value === current;
+          return (
+            <button
+              key={choice.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              disabled={!editable}
+              onClick={() => {
+                if (!editable || active) return;
+                void updateOptions({ tempsParTour: choice.value });
+              }}
+              className="tnum rounded-lg px-3 py-1.5 text-sm font-bold transition"
+              style={{
+                cursor: editable ? 'pointer' : 'default',
+                background: active
+                  ? 'rgb(47 107 79 / 0.14)'
+                  : 'color-mix(in srgb, var(--paper-mine) 60%, transparent)',
+                boxShadow: active
+                  ? 'inset 0 0 0 1px rgb(47 107 79 / 0.5)'
+                  : 'inset 0 0 0 1px var(--rule)',
+                opacity: editable ? 1 : 0.86,
+              }}
+            >
+              {choice.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="pt-2 text-xs leading-snug" style={{ color: 'var(--ink-mid)' }}>
+        {current === 0
+          ? 'Personne n’est pressé : le tour ne passe jamais tout seul.'
+          : 'Passé le délai, le serveur lance ce qu’il faut puis inscrit la meilleure case possible. On ne barre jamais au hasard.'}
+      </p>
+    </fieldset>
   );
 }
 

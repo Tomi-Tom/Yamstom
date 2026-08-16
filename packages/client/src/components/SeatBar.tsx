@@ -149,7 +149,19 @@ export function SeatBar({
         <span className="tnum font-bold">
           Tour {game.turn} sur {game.turns}
         </span>
-        {remaining === null && !game.over && <span>le robot joue, pas de minuterie</span>}
+        {/*
+          Deux raisons de n'avoir aucun compte à rebours, et il faut les
+          distinguer : un robot qui joue — il n'a pas besoin qu'on le presse —
+          ou une table qui a choisi de ne jamais presser personne. Confondre les
+          deux ferait croire à un joueur sans limite qu'un robot tient sa place.
+        */}
+        {remaining === null && !game.over && (
+          <span>
+            {game.options.tempsParTour === 0
+              ? 'sans limite de temps'
+              : 'le robot joue, pas de minuterie'}
+          </span>
+        )}
         {forcedSlot !== null && (
           <span className="font-bold" style={{ color: 'var(--crayon)' }}>
             Sans réponse, le tour sera inscrit d’office en {SLOT_COPY[forcedSlot].label.toLowerCase()}.

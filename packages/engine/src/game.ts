@@ -22,6 +22,7 @@ import {
   turnsFor,
   winnersOf,
   writableSlots,
+  TEMPS_PAR_TOUR,
 } from './rules.js';
 import {
   DICE_COUNT,
@@ -52,7 +53,20 @@ export function sanitizeOptions(raw: unknown): RoomOptions {
   const source: Record<string, unknown> =
     typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
   const read = (key: keyof RoomOptions): boolean =>
-    typeof source[key] === 'boolean' ? (source[key] as boolean) : DEFAULT_OPTIONS[key];
+    typeof source[key] === 'boolean' ? (source[key] as boolean) : (DEFAULT_OPTIONS[key] as boolean);
+
+  /**
+   * La durée du tour, prise dans la liste ou rejetée.
+   *
+   * On n'accepte pas n'importe quel nombre : une valeur libre venue du réseau
+   * ouvrirait la porte à un tour d'un millième de seconde, où personne ne joue
+   * jamais et où le serveur inscrit tout à la place de tout le monde.
+   */
+  const temps =
+    typeof source.tempsParTour === 'number' &&
+    TEMPS_PAR_TOUR.includes(source.tempsParTour)
+      ? source.tempsParTour
+      : DEFAULT_OPTIONS.tempsParTour;
 
   return {
     bonusSuperieur: read('bonusSuperieur'),
@@ -63,6 +77,7 @@ export function sanitizeOptions(raw: unknown): RoomOptions {
     yamsSec: read('yamsSec'),
     mulligan: read('mulligan'),
     departageEgalites: read('departageEgalites'),
+    tempsParTour: temps,
   };
 }
 

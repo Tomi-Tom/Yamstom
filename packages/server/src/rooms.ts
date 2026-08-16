@@ -63,12 +63,16 @@ export { RoomConflictError, type RoomStore } from './store.js';
 /* ------------------------------------------------------------------ */
 
 /**
- * Temps laissé pour jouer son tour.
+ * Temps laissé pour jouer son tour, tel que la table l'a réglé.
  *
  * Un tour de Yams, c'est jusqu'à trois lancers et un choix de case : 45 s est
- * confortable sans faire attendre les cinq autres joueurs.
+ * confortable sans faire attendre les cinq autres joueurs, et reste le défaut.
+ * La table peut allonger, raccourcir, ou retirer la limite — auquel cas la
+ * fonction rend `0` et personne n'est jamais pressé.
  */
-export const TURN_TIMEOUT_MS = 45_000;
+export function turnBudgetMs(options: RoomOptions): number {
+  return Math.max(0, options.tempsParTour) * 1000;
+}
 
 /** Délai de reconnexion avant qu'un robot ne prenne le relais. */
 export const DISCONNECT_GRACE_MS = RECONNECT_GRACE_MS;
@@ -593,11 +597,17 @@ export class RoomManager {
       );
       return;
     }
-    active.turnDeadline = Date.now() + TURN_TIMEOUT_MS;
+    // Sans limite, on n'arme rien et aucune échéance n'est annoncée : le
+    // client n'affiche alors pas de compte à rebours, ce qui est exactement ce
+    // que la table a demandé.
+    const budget = turnBudgetMs(room.options);
+    if (budget === 0) return;
+
+    active.turnDeadline = Date.now() + budget;
     this.timers.arm(
       `${code}:${playerId}:turn`,
       () => void this.onTurnTimeout(code, playerId),
-      TURN_TIMEOUT_MS,
+      budget,
     );
   }
 
@@ -806,7 +816,7 @@ export class RoomManager {
       players,
       reconnectGraceMs: DISCONNECT_GRACE_MS,
       deadlines: room.players.map((player) => player.turnDeadline),
-      deadlineDurationMs: active ? TURN_TIMEOUT_MS : null,
+      deadlineDurationMs: active ? turnBudgetMs(room.options) : null,
     };
   }
 

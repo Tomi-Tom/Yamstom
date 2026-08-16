@@ -88,6 +88,21 @@ export interface RoomOptions {
    * d'abord, puis nombre de Yams réalisés, puis numéro de siège.
    */
   departageEgalites: boolean;
+  /**
+   * Temps laissé à chacun pour jouer son tour, en **secondes**.
+   *
+   * `0` veut dire « pas de limite » : personne n'est pressé, et le tour ne
+   * passe jamais tout seul. C'est le bon réglage pour jouer en famille ou avec
+   * quelqu'un qui découvre.
+   *
+   * Au-delà de zéro, le serveur reprend la main à l'expiration — il lance ce
+   * qu'il faut puis inscrit la meilleure case possible. On ne barre pas au
+   * hasard : perdre ses relances est déjà la sanction.
+   *
+   * C'est la seule option qui ne soit pas un interrupteur, et la seule qui ne
+   * change pas les règles du Yams — seulement le rythme de la table.
+   */
+  tempsParTour: number;
 }
 
 export type Action =
