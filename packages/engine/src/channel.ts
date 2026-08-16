@@ -93,7 +93,7 @@ export class Channel {
     private readonly open: () => SocketLike,
     private readonly timers: Timers = hostTimers,
   ) {
-    this.connect();
+    this.connectSocket();
   }
 
   // ── écoute ─────────────────────────────────────────────────────────────
@@ -147,6 +147,34 @@ export class Channel {
     });
   }
 
+  /**
+   * Coupe volontairement, sans rouvrir toute seule.
+   *
+   * Reprend la sémantique de Socket.IO : après `disconnect`, plus aucune
+   * tentative n'est faite tant qu'on n'a pas rappelé `connect`. C'est ce qui
+   * permet à l'application de forcer une reprise propre quand elle en a besoin.
+   */
+  disconnect(): void {
+    this.stopped = true;
+    if (this.retryTimer !== null) this.timers.clear(this.retryTimer);
+    this.retryTimer = null;
+    this.socket?.close();
+    this.socket = null;
+    this.abortPending('Connexion fermée');
+    if (this.connected) {
+      this.connected = false;
+      this.emit('disconnect');
+    }
+  }
+
+  /** Rouvre après une coupure demandée, et réarme les reconnexions. */
+  connect(): void {
+    if (this.socket !== null) return;
+    this.stopped = false;
+    this.retryMs = RETRY_MIN_MS;
+    this.connectSocket();
+  }
+
   /** Ferme pour de bon : aucune reconnexion ne sera tentée. */
   close(): void {
     this.stopped = true;
@@ -160,7 +188,7 @@ export class Channel {
 
   // ── plomberie ──────────────────────────────────────────────────────────
 
-  private connect(): void {
+  private connectSocket(): void {
     if (this.stopped) return;
     const socket = this.open();
     this.socket = socket;
@@ -197,7 +225,7 @@ export class Channel {
     this.retryMs = Math.min(this.retryMs * 2, RETRY_MAX_MS);
     this.retryTimer = this.timers.set(() => {
       this.retryTimer = null;
-      this.connect();
+      this.connectSocket();
     }, wait);
   }
 

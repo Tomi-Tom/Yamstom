@@ -238,3 +238,38 @@ describe('les messages poussés par le serveur', () => {
     expect(received).toEqual(['après']);
   });
 });
+
+describe('la coupure demandée', () => {
+  it('ferme sans rouvrir toute seule', () => {
+    connect();
+    expect(FakeSocket.opened).toBe(1);
+
+    channel.disconnect();
+    expect(channel.connected).toBe(false);
+
+    vi.advanceTimersByTime(60_000);
+    expect(FakeSocket.opened).toBe(1);
+  });
+
+  it('rouvre quand on le lui demande', () => {
+    connect();
+    channel.disconnect();
+
+    channel.connect();
+    connect();
+
+    expect(channel.connected).toBe(true);
+    expect(FakeSocket.opened).toBe(2);
+  });
+
+  it('reprend ses reconnexions après une réouverture', () => {
+    connect();
+    channel.disconnect();
+    channel.connect();
+    connect();
+
+    FakeSocket.last?.drop();
+    vi.advanceTimersByTime(10_000);
+    expect(FakeSocket.opened).toBeGreaterThan(2);
+  });
+});
