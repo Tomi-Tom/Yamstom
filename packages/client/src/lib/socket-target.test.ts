@@ -33,10 +33,14 @@ describe('cible du canal temps réel', () => {
     });
   });
 
-  it('laisse quand même imposer un chemin avec une adresse', () => {
+  it('ignore le chemin de Socket.IO dès qu’une adresse est donnée', () => {
+    // `VITE_SOCKET_PATH` dit où vit Socket.IO **sur la même origine** — c'est
+    // le `buildCommand` de Vercel qui le pose. Il n'a rien à dire sur un autre
+    // hôte : le laisser écraser le chemin du canal envoyait le client frapper
+    // une porte que le Worker ne sert pas, et la connexion ne s'ouvrait jamais.
     expect(
-      socketTarget({ VITE_SOCKET_URL: 'wss://jeu.example.com', VITE_SOCKET_PATH: '/canal' }),
-    ).toEqual({ url: 'wss://jeu.example.com', path: '/canal' });
+      socketTarget({ VITE_SOCKET_URL: 'wss://jeu.example.com', VITE_SOCKET_PATH: '/api/socket' }),
+    ).toEqual({ url: 'wss://jeu.example.com', path: CHANNEL_PATH });
   });
 
   it('retire la barre finale, qui ferait doubler le chemin', () => {

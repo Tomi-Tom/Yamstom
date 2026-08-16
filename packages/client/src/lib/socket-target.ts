@@ -40,8 +40,13 @@ export function socketTarget(env: {
 }): SocketTarget {
   // La barre finale ferait doubler le séparateur une fois le chemin ajouté.
   const url = text(env.VITE_SOCKET_URL)?.replace(/\/+$/, '');
-  // Une adresse séparée signifie canal natif, donc son chemin à lui. Sans
-  // adresse, on reste sur celui de Socket.IO, servi par la même origine.
-  const fallback = url === undefined ? SOCKET_PATH_STANDALONE : CHANNEL_PATH;
-  return { url, path: text(env.VITE_SOCKET_PATH) ?? fallback };
+
+  // Une adresse séparée signifie canal natif : son chemin est le sien, et rien
+  // ne peut l'écraser. `VITE_SOCKET_PATH` décrit où vit Socket.IO **sur la même
+  // origine** — c'est le `buildCommand` de Vercel qui le pose — donc il n'a
+  // aucun sens sur un autre hôte. L'avoir laissé passer envoyait le client
+  // frapper une porte que le Worker ne sert pas.
+  if (url !== undefined) return { url, path: CHANNEL_PATH };
+
+  return { url: undefined, path: text(env.VITE_SOCKET_PATH) ?? SOCKET_PATH_STANDALONE };
 }
