@@ -2,12 +2,13 @@
   "name": "yamstom",
   "private": true,
   "version": "0.1.0",
-  "description": "Yamstom \u2014 le Yams en ligne, de 2 \u00e0 6 joueurs",
+  "description": "Yamstom — le Yams en ligne, de 2 à 6 joueurs",
   "type": "module",
   "workspaces": [
     "packages/engine",
     "packages/server",
-    "packages/client"
+    "packages/client",
+    "packages/worker"
   ],
   "scripts": {
     "dev": "npm run build -w @yamstom/engine && npm-run-all --parallel dev:server dev:client",

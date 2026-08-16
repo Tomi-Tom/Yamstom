@@ -264,3 +264,23 @@ describe('la revanche', () => {
     await expect(manager.rematch('s-alice')).rejects.toThrow(/pas terminée/);
   });
 });
+
+describe('le code imposé de l’extérieur', () => {
+  it('ouvre la table sous le code demandé', async () => {
+    const table = await manager.create('s-alice', '1.1.1.1', 'Alice', {}, 'ZZZZ');
+    expect(table.code).toBe('ZZZZ');
+    await expect(manager.peek('ZZZZ')).resolves.toBeDefined();
+  });
+
+  it('refuse un code déjà pris, pour que l’appelant en tire un autre', async () => {
+    await manager.create('s-alice', '1.1.1.1', 'Alice', {}, 'ZZZZ');
+    await expect(
+      manager.create('s-bob', '2.2.2.2', 'Bob', {}, 'ZZZZ'),
+    ).rejects.toThrow(/déjà/i);
+  });
+
+  it('tire un code lui-même quand on ne lui en impose pas', async () => {
+    const table = await manager.create('s-alice', '1.1.1.1', 'Alice', {});
+    expect(table.code).toMatch(/^[A-Z]{4}$/);
+  });
+});

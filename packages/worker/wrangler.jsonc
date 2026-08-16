@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "yamstom-salon",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  // `node:crypto` est utilisé par le gestionnaire de tables (identifiants et
+  // jetons) : sans ce drapeau, l'import échoue au démarrage.
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "SALON", "class_name": "Salon" }]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      // `new_sqlite_classes` et non `new_classes` : le palier gratuit ne donne
+      // accès qu'aux objets adossés à SQLite.
+      "new_sqlite_classes": ["Salon"]
+    }
+  ],
+  "observability": { "enabled": true }
+}

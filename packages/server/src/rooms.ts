@@ -264,7 +264,10 @@ export class RoomManager {
     private readonly emitter: Emitter,
     private readonly store: RoomStore<Room> = new MemoryRoomStore<Room>(),
   ) {
-    setInterval(() => this.sweep(), RATE_WINDOW_MS).unref();
+    // `unref` n'existe pas partout : dans un Worker, `setInterval` rend un
+    // nombre. On l'appelle donc si — et seulement si — l'hôte le propose.
+    const sweeper: unknown = setInterval(() => this.sweep(), RATE_WINDOW_MS);
+    (sweeper as { unref?: () => void }).unref?.();
   }
 
   /* ── le cycle lire / appliquer / écrire ─────────────────────────────── */
@@ -371,16 +374,28 @@ export class RoomManager {
 
   // ── salon ──────────────────────────────────────────────────────────────
 
+  /**
+   * Ouvre une table.
+   *
+   * `imposed` sert aux hébergements où le code ne peut pas être tiré ici : dans
+   * un Durable Object, un objet **est** une table, donc son nom — le code — est
+   * décidé avant qu'on lui parle. L'appelant tire alors un code, tente, et
+   * recommence si la place est prise. Sans `imposed`, rien ne change.
+   */
   async create(
     socketId: string,
     origin: string,
     name: unknown,
     options: unknown,
+    imposed?: string,
   ): Promise<JoinResult> {
     const clean = sanitizeName(name);
     await this.throttleCreation(origin);
 
-    const code = await this.freshCode();
+    const code = imposed ?? (await this.freshCode());
+    if (imposed !== undefined && (await this.store.has(code))) {
+      throw new RoomError('Cette table existe déjà');
+    }
     const player = this.newPlayer(clean, 0, socketId, false);
     const room: Room = {
       code,

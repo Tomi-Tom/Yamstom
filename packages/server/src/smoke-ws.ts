@@ -53,8 +53,8 @@ function adapt(url: string): SocketLike {
   return like;
 }
 
-function connect(port: number): Channel {
-  return new Channel(() => adapt(`ws://127.0.0.1:${String(port)}${CHANNEL_PATH}`));
+function connect(url: string): Channel {
+  return new Channel(() => adapt(url));
 }
 
 function opened(channel: Channel): Promise<void> {
@@ -85,15 +85,26 @@ async function main(): Promise<void> {
   // L'essai est le seul endroit qui allume le canal natif pour l'instant.
   process.env.YAMSTOM_NATIVE_CHANNEL = '1';
 
-  const server = createYamstomServer();
-  await new Promise<void>((resolve) => server.listen(0, resolve));
-  const address = server.address();
-  if (address === null || typeof address === 'string') fail('port introuvable');
-  const { port } = address;
-  console.log(`Serveur d'essai sur ws://127.0.0.1:${String(port)}${CHANNEL_PATH}`);
+  // Avec une adresse fournie, on éprouve un serveur déjà debout — un Worker
+  // local ou déployé. Sans, on monte le serveur Node ici même.
+  const external = process.env.YAMSTOM_CHANNEL_URL;
+  let server: ReturnType<typeof createYamstomServer> | null = null;
+  let url: string;
 
-  const alice = connect(port);
-  const bob = connect(port);
+  if (external !== undefined && external.length > 0) {
+    url = external;
+    console.log(`Serveur visé : ${url}`);
+  } else {
+    server = createYamstomServer();
+    await new Promise<void>((resolve) => server?.listen(0, resolve));
+    const address = server.address();
+    if (address === null || typeof address === 'string') fail('port introuvable');
+    url = `ws://127.0.0.1:${String(address.port)}${CHANNEL_PATH}`;
+    console.log(`Serveur d'essai sur ${url}`);
+  }
+
+  const alice = connect(url);
+  const bob = connect(url);
   const aliceState = watch(alice);
   const bobState = watch(bob);
   await Promise.all([opened(alice), opened(bob)]);
@@ -121,7 +132,10 @@ async function main(): Promise<void> {
   let actions = 0;
   const start = Date.now();
 
-  while (Date.now() - start < 30_000) {
+  // Large à dessein : contre un serveur distant, les robots gardent leur délai
+  // de réflexion (650 ms), ce qui suffit à dépasser une demi-minute.
+  const budget = external === undefined ? 30_000 : 180_000;
+  while (Date.now() - start < budget) {
     const payload = aliceState.last();
     const game: GameView | undefined = payload?.game ?? undefined;
     if (!game || game.over) break;
@@ -179,7 +193,7 @@ async function main(): Promise<void> {
 
   alice.close();
   bob.close();
-  server.close();
+  server?.close();
   console.log('Tout est vert.');
   process.exit(0);
 }

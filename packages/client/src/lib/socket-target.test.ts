@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { SOCKET_PATH_STANDALONE } from '@yamstom/engine';
+import { CHANNEL_PATH, SOCKET_PATH_STANDALONE } from '@yamstom/engine';
 
 import { socketTarget } from './socket-target.js';
 
@@ -27,8 +27,16 @@ describe('cible du canal temps réel', () => {
   it('vise un serveur séparé quand on lui en donne l’adresse', () => {
     expect(socketTarget({ VITE_SOCKET_URL: 'wss://jeu.example.com' })).toEqual({
       url: 'wss://jeu.example.com',
-      path: SOCKET_PATH_STANDALONE,
+      // Une adresse séparée veut dire canal natif : son chemin, pas celui de
+      // Socket.IO, sinon on frapperait à une porte qui n'existe pas.
+      path: CHANNEL_PATH,
     });
+  });
+
+  it('laisse quand même imposer un chemin avec une adresse', () => {
+    expect(
+      socketTarget({ VITE_SOCKET_URL: 'wss://jeu.example.com', VITE_SOCKET_PATH: '/canal' }),
+    ).toEqual({ url: 'wss://jeu.example.com', path: '/canal' });
   });
 
   it('retire la barre finale, qui ferait doubler le chemin', () => {

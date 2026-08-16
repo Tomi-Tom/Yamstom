@@ -19,7 +19,7 @@
  * Décidé au build, jamais à l'exécution : c'est une propriété du déploiement.
  */
 
-import { SOCKET_PATH_STANDALONE } from '@yamstom/engine';
+import { CHANNEL_PATH, SOCKET_PATH_STANDALONE } from '@yamstom/engine';
 
 export interface SocketTarget {
   /** L'origine à joindre, ou `undefined` pour rester sur celle de la page. */
@@ -40,5 +40,8 @@ export function socketTarget(env: {
 }): SocketTarget {
   // La barre finale ferait doubler le séparateur une fois le chemin ajouté.
   const url = text(env.VITE_SOCKET_URL)?.replace(/\/+$/, '');
-  return { url, path: text(env.VITE_SOCKET_PATH) ?? SOCKET_PATH_STANDALONE };
+  // Une adresse séparée signifie canal natif, donc son chemin à lui. Sans
+  // adresse, on reste sur celui de Socket.IO, servi par la même origine.
+  const fallback = url === undefined ? SOCKET_PATH_STANDALONE : CHANNEL_PATH;
+  return { url, path: text(env.VITE_SOCKET_PATH) ?? fallback };
 }

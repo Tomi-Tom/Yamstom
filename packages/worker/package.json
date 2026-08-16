@@ -1,0 +1,22 @@
+{
+  "name": "@yamstom/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Le salon de Yamstom dans un Durable Object — sans plafond de durée",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@yamstom/engine": "*",
+    "@yamstom/server": "*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250204.0",
+    "@types/node": "^22.20.1",
+    "typescript": "^5.7.3",
+    "wrangler": "^4.0.0"
+  }
+}
