@@ -27,6 +27,34 @@ import '../dice/dice.css';
 type StyleWithVars = CSSProperties & Record<`--${string}`, string>;
 
 /**
+ * Le cadenas du sceau de garde.
+ *
+ * Un dé gardé est un dé **verrouillé** : il ne repartira pas au prochain jet.
+ * Une coche dit « validé », ce qui n'est pas la même idée et laisse le joueur
+ * se demander ce qu'il vient de valider ; un cadenas dit ce qui se passe
+ * vraiment.
+ *
+ * Dessiné plutôt qu'emprunté à une police d'emoji : à onze pixels, un emoji
+ * arrive avec ses propres couleurs et son propre dessin selon le système, là où
+ * ce tracé hérite de l'encre du sceau et reste net à toutes les densités.
+ */
+function Padlock(): JSX.Element {
+  return (
+    <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" focusable="false">
+      {/* L'anse, ouverte vers le bas et posée sur le corps. */}
+      <path
+        d="M4.1 5.3V3.9a1.9 1.9 0 0 1 3.8 0v1.4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+      <rect x="2.7" y="5.2" width="6.6" height="4.9" rx="1.3" fill="currentColor" />
+    </svg>
+  );
+}
+
+/**
  * Position des points, en cases d'une grille 3×3 numérotée de 1 à 9.
  *
  * Disposition d'un vrai dé : le 2, le 3 et le 6 lisent en diagonale, le 5 a son
@@ -181,7 +209,7 @@ function DieBase({
         </span>
       </span>
       <span className="die-pastille" aria-hidden="true">
-        ✓
+        <Padlock />
       </span>
     </button>
   );

@@ -37,7 +37,7 @@ import {
   type Slot,
 } from '@yamstom/engine';
 
-import { OPTION_LIST, seatOf, SPRING, YAMS_MS } from '../anim/tokens.js';
+import { OPTION_LIST, seatOf, SPRING, TURN_MS, YAMS_MS } from '../anim/tokens.js';
 import { BonusGauge } from '../components/BonusGauge.js';
 import { ThemeToggle } from '../components/ThemeToggle.js';
 import { DiceScene } from '../components/DiceScene.js';
@@ -121,6 +121,35 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
     const timer = setTimeout(() => setFlash(null), YAMS_MS);
     return () => clearTimeout(timer);
   }, [flash]);
+
+  /* --- « À vous de jouer », qui prend l'écran une seconde ----------------- */
+
+  /**
+   * L'annonce du tour.
+   *
+   * Le bandeau des dés dit déjà « À vous », et la barre des sièges surligne le
+   * joueur actif — mais les deux vivent en bas de l'écran, là où l'on ne
+   * regarde pas quand c'est le tour d'un autre. À six joueurs, l'attente dure
+   * assez longtemps pour qu'on aille voir ailleurs, et l'on revient sans savoir
+   * que la main a tourné. Une annonce qui prend l'écran coupe court à ça.
+   *
+   * Elle est repérée par le **numéro de tour** : la main ne revient qu'une fois
+   * par tour, donc l'annonce ne peut pas se répéter dans le même. Un joueur qui
+   * revient d'une coupure au milieu de son tour la voit, et c'est voulu —
+   * c'est exactement le moment où il a besoin qu'on la lui rappelle.
+   */
+  const [turnCall, setTurnCall] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (game === null || game.over || !game.myTurn) return;
+    setTurnCall(game.turn);
+  }, [game?.myTurn, game?.turn, game?.over]);
+
+  useEffect(() => {
+    if (turnCall === null) return;
+    const timer = setTimeout(() => setTurnCall(null), TURN_MS);
+    return () => clearTimeout(timer);
+  }, [turnCall]);
 
   /* --- Annuler l'armement ------------------------------------------------ */
 
@@ -407,6 +436,59 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/*
+        L'annonce du tour.
+
+        Sans animation, et c'est délibéré : posée dans l'`AnimatePresence`
+        voisine, elle restait bloquée à son opacité de départ — on voyait la
+        carte en filigrane derrière la grille sans jamais la voir arriver. Une
+        annonce qui doit sauter aux yeux n'a pas besoin d'entrer en scène ; elle
+        a besoin d'être là.
+
+        Elle s'efface devant le Yams : deux voiles superposés ne diraient plus
+        rien, et le Yams est le seul évènement qui a le droit de prendre
+        l'écran pour lui.
+      */}
+      {turnCall !== null && flash === null && (
+        <div
+          role="status"
+          className="fixed inset-0 grid cursor-pointer place-items-center p-6"
+          style={{
+            zIndex: 95,
+            background: 'color-mix(in srgb, var(--paper-other) 88%, transparent)',
+          }}
+          // Un clic la renvoie : le joueur pressé ne doit jamais attendre après
+          // une annonce qui ne lui apprend plus rien.
+          onClick={() => {
+            setTurnCall(null);
+          }}
+        >
+          <div
+            className="card flex flex-col items-center gap-3 px-10 py-8 text-center"
+            style={{
+              background: `linear-gradient(180deg, ${identity.wash}, transparent 70%), var(--paper-mine)`,
+              boxShadow: `inset 0 0 0 2px ${identity.color}, var(--lift-1)`,
+            }}
+          >
+            <span
+              className={`motif motif-${identity.motif} grid size-12 place-items-center rounded-full text-base font-bold`}
+              style={{ background: identity.color, color: identity.ink }}
+            >
+              <span className="relative z-10">{identity.mark}</span>
+            </span>
+            <span
+              className="text-[clamp(1.75rem,7vmin,2.75rem)] leading-none font-bold tracking-tight"
+              style={{ color: identity.shade }}
+            >
+              À vous de jouer
+            </span>
+            <span className="text-sm font-semibold" style={{ color: 'var(--ink-lo)' }}>
+              Tour {String(game.turn)} sur {String(game.turns)}
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
