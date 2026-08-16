@@ -33,6 +33,8 @@ import {
   type RoomStateStore,
 } from './rooms.js';
 import { RedisRoomStore } from './redis-store.js';
+import { Hub } from './hub.js';
+import { mountChannel } from './ws-node.js';
 
 export const SOCKET_PATH = socketPathFor(process.env);
 
@@ -145,7 +147,23 @@ export function createYamstomServer(): HttpServer {
     },
   };
 
-  const manager = new RoomManager(emitter, wireStore(io));
+  const store = wireStore(io);
+  const manager = new RoomManager(emitter, store);
+
+  // Le canal natif, à côté de Socket.IO et non à sa place, et **éteint par
+  // défaut**.
+  //
+  // Les deux transports partagent le magasin mais pas leurs sessions : une
+  // table où deux joueurs arriveraient chacun par un transport différent
+  // verrait la moitié de ses diffusions se perdre, faute pour chaque
+  // concentrateur de connaître les sockets de l'autre. Tant que la bascule
+  // n'est pas faite, on n'ouvre donc le canal natif que sur demande explicite
+  // — ce que font les essais, et rien d'autre.
+  if (process.env.YAMSTOM_NATIVE_CHANNEL === '1') {
+    const hub = new Hub();
+    hub.serve(new RoomManager(hub, store));
+    mountChannel(httpServer, hub);
+  }
 
   io.on('connection', (socket: GameSocket) => {
     const origin = originOf(socket);

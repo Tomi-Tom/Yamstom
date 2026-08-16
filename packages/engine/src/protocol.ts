@@ -39,6 +39,14 @@ export const SOCKET_PATH_STANDALONE = '/socket.io';
 export const SOCKET_PATH_FUNCTIONS = '/api/socket';
 
 /**
+ * Chemin du canal WebSocket natif.
+ *
+ * Distinct de celui de Socket.IO pour que les deux transports cohabitent le
+ * temps de la bascule : on éprouve le nouveau sans retirer l'ancien.
+ */
+export const CHANNEL_PATH = '/ws';
+
+/**
  * Chemin effectif du canal, déduit de l'environnement.
  *
  * On passe l'environnement en argument plutôt que de lire `process.env` : la
