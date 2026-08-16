@@ -3,39 +3,37 @@
 import { io, type Socket } from 'socket.io-client';
 
 import {
-  SOCKET_PATH_STANDALONE,
   type Ack,
   type ClientToServerEvents,
   type ServerToClientEvents,
 } from '@yamstom/engine';
 
+import { socketTarget } from './socket-target.js';
+
 export type YamstomSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 /**
- * Chemin du canal temps réel.
+ * Où joindre le canal, décidé au build — voir `socket-target.ts`.
  *
- * En développement, Vite relaie `/socket.io` vers le serveur local, et un
- * hébergement classique sert le client depuis la même origine : la valeur par
- * défaut du protocole convient. Un hébergement par fonctions impose au
- * contraire de vivre sous la route de la fonction, d'où la variable de build
- * posée par `vercel.json`.
+ * Sans adresse, on reste sur l'origine de la page : c'est le cas du
+ * développement (Vite relaie) et d'un serveur classique qui sert aussi le
+ * client. Avec adresse, le socket vit sur un serveur séparé, ce qui supprime le
+ * plafond de durée imposé par un hébergement en fonctions.
  */
-function socketPath(): string {
-  const configured: unknown = import.meta.env.VITE_SOCKET_PATH;
-  return typeof configured === 'string' && configured.length > 0
-    ? configured
-    : SOCKET_PATH_STANDALONE;
-}
+const target = socketTarget(import.meta.env as Record<string, unknown>);
 
 // Sans barre finale, l'adresse reste exactement celle de la route hébergée ; et
 // `websocket` seul, car le repli en long-polling ne survit pas à un hébergement
 // sans état partagé entre deux requêtes.
-export const socket: YamstomSocket = io({
-  path: socketPath(),
+const options = {
+  path: target.path,
   addTrailingSlash: false,
   autoConnect: true,
   transports: ['websocket'],
-});
+};
+
+export const socket: YamstomSocket =
+  target.url === undefined ? io(options) : io(target.url, options);
 
 type Events = ClientToServerEvents;
 

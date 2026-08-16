@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 import express from 'express';
+import { Redis } from 'ioredis';
+import { createAdapter } from '@socket.io/redis-adapter';
 import { Server as IOServer, type Socket } from 'socket.io';
 
 import {
@@ -22,9 +24,52 @@ import {
   type Ack,
 } from '@yamstom/engine';
 
-import { RoomError, RoomManager, type Emitter } from './rooms.js';
+import {
+  createMemoryRoomStore,
+  RoomError,
+  RoomManager,
+  type Emitter,
+  type Room,
+  type RoomStateStore,
+} from './rooms.js';
+import { RedisRoomStore } from './redis-store.js';
 
 export const SOCKET_PATH = socketPathFor(process.env);
+
+/**
+ * Où ranger les tables, et comment se parler entre instances.
+ *
+ * Sans `REDIS_URL`, rien ne change : les tables vivent dans ce processus, comme
+ * avant. C'est le bon réglage en développement et pour un hébergement à un
+ * seul processus.
+ *
+ * Avec `REDIS_URL`, deux choses arrivent ensemble, et elles sont indissociables :
+ *
+ * - **les tables passent dans Redis**, donc elles survivent à l'expiration de
+ *   la fonction, à un redéploiement, et à une reconnexion qui atterrit sur une
+ *   autre instance ;
+ * - **socket.io reçoit son adaptateur**, sans quoi une diffusion émise sur une
+ *   instance n'atteindrait jamais un joueur connecté à une autre. Persister
+ *   l'état sans l'adaptateur donnerait des tables où les joueurs ne se voient
+ *   pas : c'est pour ça que les deux sont branchés au même endroit.
+ */
+function wireStore(io: IOServer): RoomStateStore {
+  const url = process.env.REDIS_URL;
+  if (url === undefined || url.length === 0) return createMemoryRoomStore();
+
+  const client = new Redis(url, { maxRetriesPerRequest: null, lazyConnect: false });
+  const subscriber = client.duplicate();
+  for (const connection of [client, subscriber]) {
+    // Un Redis injoignable ne doit pas abattre le serveur : les parties en
+    // cours continuent en mémoire, et la connexion se rétablit toute seule.
+    connection.on('error', (error: Error) => {
+      console.error('Redis', error.message);
+    });
+  }
+
+  io.adapter(createAdapter(client, subscriber));
+  return new RedisRoomStore<Room>(client);
+}
 
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
@@ -42,18 +87,20 @@ function clientDist(): string | null {
  * remonte, parce qu'une erreur inattendue ne doit pas être maquillée en refus
  * ordinaire.
  */
-function handle<T>(ack: ((result: Ack<T>) => void) | undefined, run: () => T): void {
-  try {
-    const data = run();
-    ack?.({ ok: true, data });
-  } catch (error) {
-    if (error instanceof RoomError) {
-      ack?.({ ok: false, error: error.message });
-      return;
-    }
-    const message = error instanceof Error ? error.message : 'Erreur inattendue';
-    ack?.({ ok: false, error: message });
-  }
+function handle<T>(ack: ((result: Ack<T>) => void) | undefined, run: () => Promise<T>): void {
+  run().then(
+    (data) => {
+      ack?.({ ok: true, data });
+    },
+    (error: unknown) => {
+      if (error instanceof RoomError) {
+        ack?.({ ok: false, error: error.message });
+        return;
+      }
+      const message = error instanceof Error ? error.message : 'Erreur inattendue';
+      ack?.({ ok: false, error: message });
+    },
+  );
 }
 
 /** L'origine d'un client, pour le bridage. Derrière un proxy, l'en-tête. */
@@ -98,65 +145,71 @@ export function createYamstomServer(): HttpServer {
     },
   };
 
-  const manager = new RoomManager(emitter);
+  const manager = new RoomManager(emitter, wireStore(io));
 
   io.on('connection', (socket: GameSocket) => {
     const origin = originOf(socket);
 
     socket.on('room:create', (payload, ack) => {
-      handle(ack, () => {
-        const result = manager.create(socket.id, origin, payload?.name, payload?.options);
+      handle(ack, async () => {
+        const result = await manager.create(socket.id, origin, payload?.name, payload?.options);
         void socket.join(result.code);
         return result;
       });
     });
 
     socket.on('room:join', (payload, ack) => {
-      handle(ack, () => {
-        const result = manager.join(socket.id, origin, payload?.code, payload?.name, payload?.token);
+      handle(ack, async () => {
+        const result = await manager.join(
+          socket.id,
+          origin,
+          payload?.code,
+          payload?.name,
+          payload?.token,
+        );
         void socket.join(result.code);
         return result;
       });
     });
 
     socket.on('room:add-bot', (_payload, ack) => {
-      handle(ack, () => {
-        manager.addBot(socket.id);
+      handle(ack, async () => {
+        await manager.addBot(socket.id);
         return null;
       });
     });
 
     socket.on('room:remove-bot', (payload, ack) => {
-      handle(ack, () => {
-        manager.removeBot(socket.id, payload?.seat);
+      handle(ack, async () => {
+        await manager.removeBot(socket.id, payload?.seat);
         return null;
       });
     });
 
     socket.on('room:options', (payload, ack) => {
-      handle(ack, () => {
-        manager.setOptions(socket.id, payload?.options);
+      handle(ack, async () => {
+        await manager.setOptions(socket.id, payload?.options);
         return null;
       });
     });
 
     socket.on('room:start', (_payload, ack) => {
-      handle(ack, () => {
-        manager.start(socket.id);
+      handle(ack, async () => {
+        await manager.start(socket.id);
         return null;
       });
     });
 
     socket.on('room:rematch', (_payload, ack) => {
-      handle(ack, () => {
-        manager.rematch(socket.id);
+      handle(ack, async () => {
+        await manager.rematch(socket.id);
         return null;
       });
     });
 
     socket.on('room:leave', (_payload, ack) => {
-      handle(ack, () => {
-        manager.leave(socket.id);
+      handle(ack, async () => {
+        await manager.leave(socket.id);
         return null;
       });
     });
@@ -164,21 +217,24 @@ export function createYamstomServer(): HttpServer {
     // Les deux actions de jeu. Le siège de l'auteur vient de la session, jamais
     // du message : un client ne peut pas jouer à la place d'un autre.
     socket.on('game:roll', (payload, ack) => {
-      handle(ack, () => {
-        manager.roll(socket.id, payload?.keep);
+      handle(ack, async () => {
+        await manager.roll(socket.id, payload?.keep);
         return null;
       });
     });
 
     socket.on('game:score', (payload, ack) => {
-      handle(ack, () => {
-        manager.score(socket.id, payload?.slot);
+      handle(ack, async () => {
+        await manager.score(socket.id, payload?.slot);
         return null;
       });
     });
 
     socket.on('disconnect', () => {
-      manager.disconnect(socket.id);
+      // Personne n'attend d'accusé ici : on trace et on laisse filer.
+      void manager.disconnect(socket.id).catch((error: unknown) => {
+        console.error('Déconnexion mal refermée', error);
+      });
     });
   });
 

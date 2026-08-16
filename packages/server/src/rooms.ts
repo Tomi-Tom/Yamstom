@@ -1,5 +1,5 @@
 /**
- * Gestion des tables en mémoire.
+ * Gestion des tables.
  *
  * Le serveur est l'unique autorité : il détient le `GameState` et c'est lui qui
  * demande au moteur de tirer les dés (R132). Le client n'envoie jamais de
@@ -9,6 +9,22 @@
  * cases et la fin de partie appartiennent au moteur ; le serveur ne décide que
  * de ce que le moteur ignore volontairement : qui est assis où, qui règle les
  * options, ce que fait le temps qui passe, et ce qu'on fait d'un joueur parti.
+ *
+ * ## Où vit une table
+ *
+ * Pas dans ce processus. En hébergement de fonctions, celui-ci peut disparaître
+ * à tout moment et la reconnexion d'un joueur peut atterrir ailleurs : une table
+ * gardée en mémoire vive serait perdue en pleine partie. L'état passe donc par
+ * un `RoomStore` (voir `store.ts`), et chaque action suit le même cycle —
+ * **lire, appliquer, écrire**.
+ *
+ * Deux choses restent volontairement locales à l'instance, parce qu'elles n'ont
+ * de sens que là :
+ *
+ * - **les minuteries**, qui ne sont pas sérialisables. L'état ne retient que des
+ *   échéances (`turnDeadline`, `disconnectedUntil`) ; le `setTimeout` n'est
+ *   qu'une commodité, réarmée par l'instance qui tient une connexion vivante.
+ * - **les compteurs de bridage**, dont l'approximation par instance suffit.
  */
 
 import { randomInt, randomUUID } from 'node:crypto';
@@ -38,6 +54,10 @@ import {
   type SyncPayload,
 } from '@yamstom/engine';
 
+import { MemoryRoomStore, RoomConflictError, type RoomStore } from './store.js';
+
+export { RoomConflictError, type RoomStore } from './store.js';
+
 /* ------------------------------------------------------------------ */
 /* Minuteries et garde-fous                                            */
 /* ------------------------------------------------------------------ */
@@ -61,6 +81,15 @@ const MAX_ROOMS_PER_ORIGIN = 20;
 const MAX_ROOMS_PER_ORIGIN_PER_MINUTE = 30;
 const MAX_JOINS_PER_ORIGIN_PER_MINUTE = 60;
 const RATE_WINDOW_MS = 60_000;
+
+/**
+ * Tentatives d'écriture avant d'abandonner.
+ *
+ * Un conflit veut dire qu'une autre instance a écrit entre notre lecture et
+ * notre écriture. C'est rare et ça ne se répète pas : trois essais suffisent
+ * très largement, et borner évite qu'un désaccord persistant ne tourne en rond.
+ */
+const MAX_WRITE_ATTEMPTS = 3;
 
 const DEFAULT_BOT_DELAY_MS = 650;
 const BOT_NAMES = ['Caramel', 'Éclair', 'Tempête', 'Bijou', 'Réglisse'];
@@ -91,10 +120,43 @@ function later(run: () => void, delay: number): NodeJS.Timeout {
   return timer;
 }
 
+/**
+ * Le carnet de minuteries de cette instance.
+ *
+ * Séparé de l'état parce qu'un `Timeout` ne se sérialise pas, et qu'il n'a de
+ * sens que dans le processus qui l'a armé. Les clés portent le code de la table
+ * pour qu'on puisse tout éteindre d'un coup quand elle disparaît.
+ */
+class TimerBook {
+  private readonly timers = new Map<string, NodeJS.Timeout>();
+
+  arm(key: string, run: () => void, delay: number): void {
+    this.clear(key);
+    this.timers.set(key, later(run, delay));
+  }
+
+  clear(key: string): void {
+    const timer = this.timers.get(key);
+    if (timer) clearTimeout(timer);
+    this.timers.delete(key);
+  }
+
+  clearWhere(prefix: string): void {
+    for (const key of [...this.timers.keys()]) if (key.startsWith(prefix)) this.clear(key);
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Modèle interne                                                      */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Un joueur, tel qu'il est rangé dans le magasin.
+ *
+ * `turnDeadline` et `disconnectedUntil` sont des dates, donc sérialisables :
+ * c'est ce qui permet à n'importe quelle instance de savoir où en est le temps
+ * sans avoir armé elle-même la minuterie correspondante.
+ */
 interface ServerPlayer {
   id: string;
   /** Jeton secret de reconnexion, jamais diffusé aux autres joueurs. */
@@ -106,10 +168,7 @@ interface ServerPlayer {
   /** Vrai quand un robot joue à la place d'un humain absent. */
   standIn: boolean;
   disconnectedUntil: number | null;
-  graceTimer: NodeJS.Timeout | null;
-  turnTimer: NodeJS.Timeout | null;
   turnDeadline: number | null;
-  botTimer: NodeJS.Timeout | null;
 }
 
 interface Room {
@@ -120,7 +179,22 @@ interface Room {
   players: ServerPlayer[];
   game: GameState | null;
   origin: string;
-  emptyTimer: NodeJS.Timeout | null;
+}
+
+export type { Room };
+
+/** Le magasin tel que le gestionnaire l'attend, sans exposer le générique. */
+export type RoomStateStore = RoomStore<Room>;
+
+/**
+ * Le magasin d'une seule instance — le défaut, et le comportement d'avant.
+ *
+ * Sans magasin partagé configuré, le serveur se comporte exactement comme il
+ * l'a toujours fait : les tables vivent dans ce processus et disparaissent
+ * avec lui.
+ */
+export function createMemoryRoomStore(): RoomStateStore {
+  return new MemoryRoomStore<Room>();
 }
 
 export class RoomError extends Error {}
@@ -169,22 +243,144 @@ function sanitizeSlot(raw: unknown): Slot {
 /* ------------------------------------------------------------------ */
 
 export class RoomManager {
-  private readonly rooms = new Map<string, Room>();
   private readonly sessions = new Map<string, { code: string; playerId: string }>();
   private readonly creations = new Map<string, number[]>();
   private readonly joins = new Map<string, number[]>();
+  private readonly timers = new TimerBook();
+  /** Une file d'attente par table, pour ne jamais écrire deux fois la même version. */
+  private readonly queues = new Map<string, Promise<void>>();
 
-  constructor(private readonly emitter: Emitter) {
+  /**
+   * Les diffusions en attente d'écriture.
+   *
+   * On ne parle aux clients qu'une fois la table écrite : annoncer un état qui
+   * n'a pas été retenu serait pire que de ne rien annoncer. Un seul tampon
+   * suffit sans risque de mélange, parce que la fonction qui le remplit est
+   * toujours strictement synchrone — rien ne peut s'intercaler.
+   */
+  private outbox: (() => void)[] = [];
+
+  constructor(
+    private readonly emitter: Emitter,
+    private readonly store: RoomStore<Room> = new MemoryRoomStore<Room>(),
+  ) {
     setInterval(() => this.sweep(), RATE_WINDOW_MS).unref();
+  }
+
+  /* ── le cycle lire / appliquer / écrire ─────────────────────────────── */
+
+  /**
+   * Charge la table, applique une transformation, la réécrit.
+   *
+   * `change` doit être **synchrone**. C'est la pièce maîtresse : entre le
+   * moment où l'on vide le tampon de diffusion et celui où on le récupère,
+   * aucun autre code ne peut s'exécuter, ce qui rend un tampon unique sûr
+   * malgré des tables traitées en parallèle.
+   *
+   * Deux protections encadrent l'écriture, parce qu'il y a désormais une
+   * attente entre la lecture et elle :
+   *
+   * - **on met en file les actions d'une même table** dans cette instance, ce
+   *   qui supprime le cas courant — deux joueurs qui cliquent en même temps ;
+   * - **on réessaie sur conflit**, pour le cas restant : une autre instance a
+   *   écrit entre-temps. On relit et on rejoue.
+   */
+  private mutate<T>(code: string, change: (room: Room) => T): Promise<T> {
+    return this.queue(code, () => this.attempt(code, change, MAX_WRITE_ATTEMPTS));
+  }
+
+  /**
+   * Une tentative de lecture-application-écriture.
+   *
+   * Rien n'est diffusé tant que l'écriture n'a pas abouti : annoncer un état
+   * qui vient d'être refusé serait pire que de ne rien annoncer.
+   */
+  private async attempt<T>(
+    code: string,
+    change: (room: Room) => T,
+    tries: number,
+  ): Promise<T> {
+    const entry = await this.store.load(code);
+    if (!entry) throw new RoomError('Cette table n’existe plus');
+
+    // Fenêtre strictement synchrone : ni `await` ni rappel entre ces lignes.
+    this.outbox = [];
+    let result: T;
+    let pending: (() => void)[];
+    try {
+      result = change(entry.room);
+      pending = this.outbox;
+    } finally {
+      this.outbox = [];
+    }
+
+    try {
+      await this.store.save(code, entry.room, entry.version);
+    } catch (error) {
+      // Une autre instance a écrit avant nous : ce qu'on vient de calculer part
+      // à la poubelle, on repart de l'état à jour.
+      if (error instanceof RoomConflictError && tries > 1) {
+        return this.attempt(code, change, tries - 1);
+      }
+      throw error;
+    }
+
+    for (const send of pending) send();
+    return result;
+  }
+
+  /**
+   * Met les actions d'une même table à la queue leu leu.
+   *
+   * Deux actions sur deux tables différentes ne s'attendent pas : la file est
+   * par code, jamais globale.
+   */
+  private queue<T>(code: string, run: () => Promise<T>): Promise<T> {
+    const previous = this.queues.get(code) ?? Promise.resolve();
+    const result = previous.then(run, run);
+    const tail = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.queues.set(code, tail);
+    void tail.then(() => {
+      // Ne pas effacer une file que quelqu'un d'autre a déjà rallongée.
+      if (this.queues.get(code) === tail) this.queues.delete(code);
+    });
+    return result;
+  }
+
+  /**
+   * Même chose, en résolvant d'abord la session du socket.
+   *
+   * `async` à dessein : toute erreur de cette classe doit ressortir en rejet,
+   * jamais en jet synchrone. Sans quoi l'appelant devrait attraper les deux.
+   */
+  private async mutateSession<T>(
+    socketId: string,
+    change: (room: Room, player: ServerPlayer) => T,
+  ): Promise<T> {
+    const session = this.sessions.get(socketId);
+    if (!session) throw new RoomError('Vous n’êtes à aucune table');
+    return this.mutate(session.code, (room) => {
+      const player = room.players.find((entry) => entry.id === session.playerId);
+      if (!player) throw new RoomError('Vous n’êtes plus à cette table');
+      return change(room, player);
+    });
   }
 
   // ── salon ──────────────────────────────────────────────────────────────
 
-  create(socketId: string, origin: string, name: unknown, options: unknown): JoinResult {
+  async create(
+    socketId: string,
+    origin: string,
+    name: unknown,
+    options: unknown,
+  ): Promise<JoinResult> {
     const clean = sanitizeName(name);
-    this.throttleCreation(origin);
+    await this.throttleCreation(origin);
 
-    const code = this.freshCode();
+    const code = await this.freshCode();
     const player = this.newPlayer(clean, 0, socketId, false);
     const room: Room = {
       code,
@@ -194,113 +390,130 @@ export class RoomManager {
       players: [player],
       game: null,
       origin,
-      emptyTimer: null,
     };
-    this.rooms.set(code, room);
+
+    // La table est neuve : personne d'autre ne peut la modifier, donc pas de
+    // file d'attente ni de tampon à mobiliser. On écrit, puis on annonce.
+    await this.store.save(code, room, 0);
     this.sessions.set(socketId, { code, playerId: player.id });
     this.creations.set(origin, [...(this.creations.get(origin) ?? []), Date.now()]);
-    this.broadcast(room, []);
+    this.deliver(this.syncMessages(room, []));
     return { code, playerId: player.id, token: player.token };
   }
 
-  join(socketId: string, origin: string, rawCode: unknown, name: unknown, token: unknown): JoinResult {
+  async join(
+    socketId: string,
+    origin: string,
+    rawCode: unknown,
+    name: unknown,
+    token: unknown,
+  ): Promise<JoinResult> {
     this.throttleJoin(origin);
     const code = sanitizeCode(rawCode);
-    const room = this.rooms.get(code);
-    if (!room) throw new RoomError('Aucune table avec ce code');
+    const exists = await this.store.has(code);
+    if (!exists) throw new RoomError('Aucune table avec ce code');
 
-    // Reconnexion : le jeton retrouve la place, même en pleine partie.
-    if (typeof token === 'string' && token.length > 0) {
-      const known = room.players.find((player) => player.token === token);
-      if (known) {
-        this.reattach(room, known, socketId);
-        return { code, playerId: known.id, token: known.token };
+    return this.mutate(code, (room) => {
+      // Reconnexion : le jeton retrouve la place, même en pleine partie.
+      if (typeof token === 'string' && token.length > 0) {
+        const known = room.players.find((player) => player.token === token);
+        if (known) {
+          this.reattach(room, known, socketId);
+          return { code, playerId: known.id, token: known.token };
+        }
       }
-    }
 
-    if (room.status !== 'lobby') throw new RoomError('La partie a déjà commencé');
-    if (room.players.length >= MAX_PLAYERS) throw new RoomError('La table est complète');
+      if (room.status !== 'lobby') throw new RoomError('La partie a déjà commencé');
+      if (room.players.length >= MAX_PLAYERS) throw new RoomError('La table est complète');
 
-    const player = this.newPlayer(sanitizeName(name), this.freeSeat(room), socketId, false);
-    room.players.push(player);
-    this.sessions.set(socketId, { code, playerId: player.id });
-    this.cancelEmptyTimer(room);
-    this.broadcast(room, []);
-    return { code, playerId: player.id, token: player.token };
+      const player = this.newPlayer(sanitizeName(name), this.freeSeat(room), socketId, false);
+      room.players.push(player);
+      this.sessions.set(socketId, { code, playerId: player.id });
+      this.cancelEmptyTimer(room.code);
+      this.broadcast(room, []);
+      return { code, playerId: player.id, token: player.token };
+    });
   }
 
-  addBot(socketId: string): void {
-    const { room, player } = this.requireSession(socketId);
-    this.requireHost(room, player);
-    this.requireLobby(room);
-    if (room.players.length >= MAX_PLAYERS) throw new RoomError('La table est complète');
+  addBot(socketId: string): Promise<void> {
+    return this.mutateSession(socketId, (room, player) => {
+      this.requireHost(room, player);
+      this.requireLobby(room);
+      if (room.players.length >= MAX_PLAYERS) throw new RoomError('La table est complète');
 
-    const taken = new Set(room.players.map((entry) => entry.name));
-    const name = BOT_NAMES.find((candidate) => !taken.has(candidate)) ?? 'Robot';
-    room.players.push(this.newPlayer(name, this.freeSeat(room), null, true));
-    this.broadcast(room, []);
+      const taken = new Set(room.players.map((entry) => entry.name));
+      const name = BOT_NAMES.find((candidate) => !taken.has(candidate)) ?? 'Robot';
+      room.players.push(this.newPlayer(name, this.freeSeat(room), null, true));
+      this.broadcast(room, []);
+    });
   }
 
-  removeBot(socketId: string, seat: unknown): void {
-    const { room, player } = this.requireSession(socketId);
-    this.requireHost(room, player);
-    this.requireLobby(room);
-    const target = room.players.find((entry) => entry.seat === seat && entry.isBot);
-    if (!target) throw new RoomError('Aucun robot à cette place');
-    this.clearTimers(target);
-    room.players = room.players.filter((entry) => entry !== target);
-    this.reseat(room);
-    this.broadcast(room, []);
+  removeBot(socketId: string, seat: unknown): Promise<void> {
+    return this.mutateSession(socketId, (room, player) => {
+      this.requireHost(room, player);
+      this.requireLobby(room);
+      const target = room.players.find((entry) => entry.seat === seat && entry.isBot);
+      if (!target) throw new RoomError('Aucun robot à cette place');
+      this.clearTimers(room.code, target);
+      room.players = room.players.filter((entry) => entry !== target);
+      this.reseat(room);
+      this.broadcast(room, []);
+    });
   }
 
-  setOptions(socketId: string, options: unknown): void {
-    const { room, player } = this.requireSession(socketId);
-    this.requireHost(room, player);
-    this.requireLobby(room);
-    room.options = sanitizeOptions(options);
-    this.broadcast(room, []);
+  setOptions(socketId: string, options: unknown): Promise<void> {
+    return this.mutateSession(socketId, (room, player) => {
+      this.requireHost(room, player);
+      this.requireLobby(room);
+      room.options = sanitizeOptions(options);
+      this.broadcast(room, []);
+    });
   }
 
-  start(socketId: string): void {
-    const { room, player } = this.requireSession(socketId);
-    this.requireHost(room, player);
-    this.requireLobby(room);
-    if (room.players.length < MIN_PLAYERS) {
-      throw new RoomError(`Il faut au moins ${String(MIN_PLAYERS)} joueurs`);
-    }
-    this.reseat(room);
-    const { state, events } = createGame(
-      { playerCount: room.players.length, options: room.options },
-      rng,
-    );
-    room.game = state;
-    room.status = 'playing';
-    this.broadcast(room, events);
-    this.armTurn(room);
+  start(socketId: string): Promise<void> {
+    return this.mutateSession(socketId, (room, player) => {
+      this.requireHost(room, player);
+      this.requireLobby(room);
+      if (room.players.length < MIN_PLAYERS) {
+        throw new RoomError(`Il faut au moins ${String(MIN_PLAYERS)} joueurs`);
+      }
+      this.reseat(room);
+      const { state, events } = createGame(
+        { playerCount: room.players.length, options: room.options },
+        rng,
+      );
+      room.game = state;
+      room.status = 'playing';
+      this.broadcast(room, events);
+      this.armTurn(room);
+    });
   }
 
-  rematch(socketId: string): void {
-    const { room, player } = this.requireSession(socketId);
-    this.requireHost(room, player);
-    if (room.status !== 'finished') throw new RoomError('La partie n’est pas terminée');
-    room.game = null;
-    room.status = 'lobby';
-    for (const entry of room.players) this.clearTimers(entry);
-    this.broadcast(room, []);
+  rematch(socketId: string): Promise<void> {
+    return this.mutateSession(socketId, (room, player) => {
+      this.requireHost(room, player);
+      if (room.status !== 'finished') throw new RoomError('La partie n’est pas terminée');
+      room.game = null;
+      room.status = 'lobby';
+      for (const entry of room.players) this.clearTimers(room.code, entry);
+      this.broadcast(room, []);
+    });
   }
 
   // ── jeu ────────────────────────────────────────────────────────────────
 
-  roll(socketId: string, keep: unknown): void {
+  async roll(socketId: string, keep: unknown): Promise<void> {
     const clean = sanitizeKeep(keep);
-    const { room, player } = this.requireSession(socketId);
-    this.runAction(room, player.seat, { type: 'roll', keep: clean });
+    return this.mutateSession(socketId, (room, player) => {
+      this.runAction(room, player.seat, { type: 'roll', keep: clean });
+    });
   }
 
-  score(socketId: string, slot: unknown): void {
+  async score(socketId: string, slot: unknown): Promise<void> {
     const clean = sanitizeSlot(slot);
-    const { room, player } = this.requireSession(socketId);
-    this.runAction(room, player.seat, { type: 'score', slot: clean });
+    return this.mutateSession(socketId, (room, player) => {
+      this.runAction(room, player.seat, { type: 'score', slot: clean });
+    });
   }
 
   /**
@@ -327,7 +540,7 @@ export class RoomManager {
     if (room.game?.over === true) room.status = 'finished';
     this.broadcast(room, events);
     if (room.status === 'playing') this.armTurn(room);
-    else for (const player of room.players) this.clearTimers(player);
+    else for (const player of room.players) this.clearTimers(room.code, player);
   }
 
   // ── temps ──────────────────────────────────────────────────────────────
@@ -338,9 +551,13 @@ export class RoomManager {
    *
    * Contrairement aux jeux simultanés de la collection, le Yams n'a qu'un
    * joueur actif : une seule minuterie court à la fois.
+   *
+   * L'échéance est écrite dans l'état, le `setTimeout` seulement dans cette
+   * instance : une table reprise ailleurs retrouve donc son compte à rebours
+   * dès la première interaction, sans que rien ne soit perdu.
    */
   private armTurn(room: Room): void {
-    for (const player of room.players) this.clearTurnTimer(player);
+    for (const player of room.players) this.clearTurnTimer(room.code, player);
     const game = room.game;
     if (!game || room.status !== 'playing') return;
 
@@ -351,12 +568,22 @@ export class RoomManager {
     // délai de reconnexion court.
     if (room.players.some((player) => player.disconnectedUntil !== null && !player.standIn)) return;
 
+    const code = room.code;
+    const playerId = active.id;
     if (active.isBot || active.standIn) {
-      active.botTimer = later(() => this.playBot(room, active), botDelayMs());
+      this.timers.arm(
+        `${code}:${playerId}:bot`,
+        () => void this.playBot(code, playerId),
+        botDelayMs(),
+      );
       return;
     }
     active.turnDeadline = Date.now() + TURN_TIMEOUT_MS;
-    active.turnTimer = later(() => this.onTurnTimeout(room, active), TURN_TIMEOUT_MS);
+    this.timers.arm(
+      `${code}:${playerId}:turn`,
+      () => void this.onTurnTimeout(code, playerId),
+      TURN_TIMEOUT_MS,
+    );
   }
 
   /**
@@ -366,21 +593,44 @@ export class RoomManager {
    * inscrit la meilleure case possible. On ne barre pas au hasard — perdre ses
    * relances est déjà la sanction.
    */
-  private onTurnTimeout(room: Room, player: ServerPlayer): void {
-    if (!room.game || room.status !== 'playing' || room.game.current !== player.seat) return;
-    const step = timeoutTurn(room.game, rng);
-    room.game = step.state;
-    this.notice(room, `${player.name} n’a pas joué à temps`, 'info');
-    this.afterStep(room, step.events);
+  private async onTurnTimeout(code: string, playerId: string): Promise<void> {
+    await this.quietly(code, (room) => {
+      const player = room.players.find((entry) => entry.id === playerId);
+      if (!player) return;
+      if (!room.game || room.status !== 'playing' || room.game.current !== player.seat) return;
+      const step = timeoutTurn(room.game, rng);
+      room.game = step.state;
+      this.notice(room, `${player.name} n’a pas joué à temps`, 'info');
+      this.afterStep(room, step.events);
+    });
   }
 
   /** Un robot joue une action, puis se relance jusqu'à rendre la main. */
-  private playBot(room: Room, player: ServerPlayer): void {
-    if (!room.game || room.status !== 'playing' || room.game.current !== player.seat) return;
-    const view = viewFor(room.game, player.seat);
-    const step = applyAction(room.game, chooseAction(view), rng, player.seat);
-    room.game = step.state;
-    this.afterStep(room, step.events);
+  private async playBot(code: string, playerId: string): Promise<void> {
+    await this.quietly(code, (room) => {
+      const player = room.players.find((entry) => entry.id === playerId);
+      if (!player) return;
+      if (!room.game || room.status !== 'playing' || room.game.current !== player.seat) return;
+      const view = viewFor(room.game, player.seat);
+      const step = applyAction(room.game, chooseAction(view), rng, player.seat);
+      room.game = step.state;
+      this.afterStep(room, step.events);
+    });
+  }
+
+  /**
+   * Une transformation déclenchée par le temps, pas par un joueur.
+   *
+   * Personne n'attend de réponse : une table disparue ou une écriture perdue de
+   * vitesse ne doit pas remonter en exception non rattrapée.
+   */
+  private async quietly(code: string, change: (room: Room) => void): Promise<void> {
+    try {
+      await this.mutate(code, change);
+    } catch (error) {
+      if (error instanceof RoomError || error instanceof RoomConflictError) return;
+      throw error;
+    }
   }
 
   // ── présence ───────────────────────────────────────────────────────────
@@ -390,36 +640,40 @@ export class RoomManager {
     player.socketId = socketId;
     player.disconnectedUntil = null;
     player.standIn = false;
-    if (player.graceTimer) clearTimeout(player.graceTimer);
-    player.graceTimer = null;
+    this.timers.clear(`${room.code}:${player.id}:grace`);
     this.sessions.set(socketId, { code: room.code, playerId: player.id });
-    this.cancelEmptyTimer(room);
+    this.cancelEmptyTimer(room.code);
     this.broadcast(room, []);
     this.armTurn(room);
   }
 
-  disconnect(socketId: string): void {
+  async disconnect(socketId: string): Promise<void> {
     const session = this.sessions.get(socketId);
     if (!session) return;
     this.sessions.delete(socketId);
-    const room = this.rooms.get(session.code);
-    if (!room) return;
-    const player = room.players.find((entry) => entry.id === session.playerId);
-    if (!player) return;
 
-    player.socketId = null;
-    if (room.status === 'lobby') {
-      room.players = room.players.filter((entry) => entry !== player);
-      this.reseat(room);
-      this.handOverHost(room);
-    } else {
-      // En partie, la place est gardée : le jeton permet de revenir.
-      player.disconnectedUntil = Date.now() + DISCONNECT_GRACE_MS;
-      player.graceTimer = later(() => this.standIn(room, player), DISCONNECT_GRACE_MS);
-    }
-    this.armTurn(room);
-    this.broadcast(room, []);
-    this.scheduleEmptyCheck(room);
+    await this.quietly(session.code, (room) => {
+      const player = room.players.find((entry) => entry.id === session.playerId);
+      if (!player) return;
+
+      player.socketId = null;
+      if (room.status === 'lobby') {
+        room.players = room.players.filter((entry) => entry !== player);
+        this.reseat(room);
+        this.handOverHost(room);
+      } else {
+        // En partie, la place est gardée : le jeton permet de revenir.
+        player.disconnectedUntil = Date.now() + DISCONNECT_GRACE_MS;
+        this.timers.arm(
+          `${room.code}:${player.id}:grace`,
+          () => void this.standIn(room.code, player.id),
+          DISCONNECT_GRACE_MS,
+        );
+      }
+      this.armTurn(room);
+      this.broadcast(room, []);
+      this.scheduleEmptyCheck(room);
+    });
   }
 
   /**
@@ -429,37 +683,40 @@ export class RoomManager {
    * révèle rien à personne, contrairement aux jeux à secret de la collection.
    * La partie peut donc continuer plutôt que de rester bloquée.
    */
-  private standIn(room: Room, player: ServerPlayer): void {
-    if (player.socketId !== null) return;
-    player.standIn = true;
-    player.disconnectedUntil = null;
-    player.graceTimer = null;
-    this.notice(room, `${player.name} est absent : un robot joue à sa place`, 'info');
-    this.broadcast(room, []);
-    this.armTurn(room);
+  private async standIn(code: string, playerId: string): Promise<void> {
+    await this.quietly(code, (room) => {
+      const player = room.players.find((entry) => entry.id === playerId);
+      if (!player || player.socketId !== null) return;
+      player.standIn = true;
+      player.disconnectedUntil = null;
+      this.notice(room, `${player.name} est absent : un robot joue à sa place`, 'info');
+      this.broadcast(room, []);
+      this.armTurn(room);
+    });
   }
 
-  leave(socketId: string): void {
+  async leave(socketId: string): Promise<void> {
     const session = this.sessions.get(socketId);
     if (!session) return;
-    const room = this.rooms.get(session.code);
-    if (!room) return;
-    const player = room.players.find((entry) => entry.id === session.playerId);
-    if (player) {
-      this.clearTimers(player);
-      // Quitter en cours de partie laisse un robot terminer la grille : la
-      // partie des autres n'a pas à s'arrêter.
-      if (room.status === 'playing') player.standIn = true;
-      else room.players = room.players.filter((entry) => entry !== player);
-      player.socketId = null;
-      player.token = randomUUID();
-    }
     this.sessions.delete(socketId);
-    if (room.status === 'lobby') this.reseat(room);
-    this.handOverHost(room);
-    this.broadcast(room, []);
-    this.armTurn(room);
-    this.scheduleEmptyCheck(room);
+
+    await this.quietly(session.code, (room) => {
+      const player = room.players.find((entry) => entry.id === session.playerId);
+      if (player) {
+        this.clearTimers(room.code, player);
+        // Quitter en cours de partie laisse un robot terminer la grille : la
+        // partie des autres n'a pas à s'arrêter.
+        if (room.status === 'playing') player.standIn = true;
+        else room.players = room.players.filter((entry) => entry !== player);
+        player.socketId = null;
+        player.token = randomUUID();
+      }
+      if (room.status === 'lobby') this.reseat(room);
+      this.handOverHost(room);
+      this.broadcast(room, []);
+      this.armTurn(room);
+      this.scheduleEmptyCheck(room);
+    });
   }
 
   // ── diffusion ──────────────────────────────────────────────────────────
@@ -469,24 +726,47 @@ export class RoomManager {
    *
    * Chacun reçoit `viewFor(state, seat)` : au Yams rien n'est secret, mais la
    * vue porte `preview` et `writable`, qui dépendent du destinataire.
+   *
+   * L'envoi est différé jusqu'à l'écriture de la table — voir `mutate`.
    */
   private broadcast(room: Room, events: GameEvent[]): void {
+    const messages = this.syncMessages(room, events);
+    this.outbox.push(() => {
+      this.deliver(messages);
+    });
+  }
+
+  /** Ce que chaque siège connecté doit recevoir, calculé sur l'état courant. */
+  private syncMessages(
+    room: Room,
+    events: GameEvent[],
+  ): { socketId: string; payload: SyncPayload }[] {
     const serverNow = Date.now();
     const view = this.roomView(room);
-    for (const player of room.players) {
-      if (player.socketId === null) continue;
-      const payload: SyncPayload = {
-        room: view,
-        game: room.game ? viewFor(room.game, player.seat) : null,
-        events,
-        serverNow,
-      };
-      this.emitter.toSocket(player.socketId, 'sync', payload);
+    return room.players
+      .filter((player): player is ServerPlayer & { socketId: string } => player.socketId !== null)
+      .map((player) => ({
+        socketId: player.socketId,
+        payload: {
+          room: view,
+          game: room.game ? viewFor(room.game, player.seat) : null,
+          events,
+          serverNow,
+        } satisfies SyncPayload,
+      }));
+  }
+
+  private deliver(messages: { socketId: string; payload: SyncPayload }[]): void {
+    for (const message of messages) {
+      this.emitter.toSocket(message.socketId, 'sync', message.payload);
     }
   }
 
   private notice(room: Room, message: string, tone: 'info' | 'error'): void {
-    this.emitter.toRoom(room.code, 'notice', { message, tone });
+    const code = room.code;
+    this.outbox.push(() => {
+      this.emitter.toRoom(code, 'notice', { message, tone });
+    });
   }
 
   private roomView(room: Room): RoomView {
@@ -517,7 +797,12 @@ export class RoomManager {
 
   // ── utilitaires ────────────────────────────────────────────────────────
 
-  private newPlayer(name: string, seat: number, socketId: string | null, isBot: boolean): ServerPlayer {
+  private newPlayer(
+    name: string,
+    seat: number,
+    socketId: string | null,
+    isBot: boolean,
+  ): ServerPlayer {
     return {
       id: randomUUID(),
       token: randomUUID(),
@@ -527,10 +812,7 @@ export class RoomManager {
       isBot,
       standIn: false,
       disconnectedUntil: null,
-      graceTimer: null,
-      turnTimer: null,
       turnDeadline: null,
-      botTimer: null,
     };
   }
 
@@ -564,28 +846,15 @@ export class RoomManager {
     if (heir) room.hostId = heir.id;
   }
 
-  private clearTurnTimer(player: ServerPlayer): void {
-    if (player.turnTimer) clearTimeout(player.turnTimer);
-    player.turnTimer = null;
+  private clearTurnTimer(code: string, player: ServerPlayer): void {
+    this.timers.clear(`${code}:${player.id}:turn`);
+    this.timers.clear(`${code}:${player.id}:bot`);
     player.turnDeadline = null;
-    if (player.botTimer) clearTimeout(player.botTimer);
-    player.botTimer = null;
   }
 
-  private clearTimers(player: ServerPlayer): void {
-    this.clearTurnTimer(player);
-    if (player.graceTimer) clearTimeout(player.graceTimer);
-    player.graceTimer = null;
-  }
-
-  private requireSession(socketId: string): { room: Room; player: ServerPlayer } {
-    const session = this.sessions.get(socketId);
-    if (!session) throw new RoomError('Vous n’êtes à aucune table');
-    const room = this.rooms.get(session.code);
-    if (!room) throw new RoomError('Cette table n’existe plus');
-    const player = room.players.find((entry) => entry.id === session.playerId);
-    if (!player) throw new RoomError('Vous n’êtes plus à cette table');
-    return { room, player };
+  private clearTimers(code: string, player: ServerPlayer): void {
+    this.clearTurnTimer(code, player);
+    this.timers.clear(`${code}:${player.id}:grace`);
   }
 
   private requireHost(room: Room, player: ServerPlayer): void {
@@ -596,14 +865,14 @@ export class RoomManager {
     if (room.status !== 'lobby') throw new RoomError('La partie a déjà commencé');
   }
 
-  private freshCode(): string {
-    if (this.rooms.size >= MAX_ROOMS) throw new RoomError('Trop de tables ouvertes');
+  private async freshCode(): Promise<string> {
+    if ((await this.store.count()) >= MAX_ROOMS) throw new RoomError('Trop de tables ouvertes');
     for (let attempt = 0; attempt < 200; attempt += 1) {
       let code = '';
       for (let i = 0; i < CODE_LENGTH; i += 1) {
         code += CODE_ALPHABET[randomInt(0, CODE_ALPHABET.length)] ?? 'A';
       }
-      if (!this.rooms.has(code)) return code;
+      if (!(await this.store.has(code))) return code;
     }
     throw new RoomError('Impossible de tirer un code libre');
   }
@@ -614,13 +883,13 @@ export class RoomManager {
    * L'horodatage n'est enregistré qu'APRÈS le contrôle : un refus ne doit pas
    * consommer le quota, sans quoi une erreur de client bloque un foyer entier.
    */
-  private throttleCreation(origin: string): void {
+  private async throttleCreation(origin: string): Promise<void> {
     const now = Date.now();
     const recent = (this.creations.get(origin) ?? []).filter((at) => now - at < RATE_WINDOW_MS);
     if (recent.length >= MAX_ROOMS_PER_ORIGIN_PER_MINUTE) {
       throw new RoomError('Trop de tables créées, patientez une minute');
     }
-    const held = [...this.rooms.values()].filter((room) => room.origin === origin).length;
+    const held = await this.store.countByOrigin(origin);
     if (held >= MAX_ROOMS_PER_ORIGIN) throw new RoomError('Trop de tables ouvertes depuis ici');
     this.creations.set(origin, recent);
   }
@@ -636,21 +905,26 @@ export class RoomManager {
   }
 
   private scheduleEmptyCheck(room: Room): void {
-    this.cancelEmptyTimer(room);
+    this.cancelEmptyTimer(room.code);
     const humans = room.players.filter((player) => !player.isBot && player.socketId !== null);
     if (humans.length > 0) return;
-    room.emptyTimer = later(() => {
-      const still = room.players.filter((player) => !player.isBot && player.socketId !== null);
-      if (still.length === 0) {
-        for (const player of room.players) this.clearTimers(player);
-        this.rooms.delete(room.code);
-      }
-    }, EMPTY_ROOM_TTL_MS);
+    const code = room.code;
+    this.timers.arm(`${code}:empty`, () => void this.dropIfEmpty(code), EMPTY_ROOM_TTL_MS);
   }
 
-  private cancelEmptyTimer(room: Room): void {
-    if (room.emptyTimer) clearTimeout(room.emptyTimer);
-    room.emptyTimer = null;
+  private async dropIfEmpty(code: string): Promise<void> {
+    const entry = await this.store.load(code);
+    if (!entry) return;
+    const still = entry.room.players.filter(
+      (player) => !player.isBot && player.socketId !== null,
+    );
+    if (still.length > 0) return;
+    this.timers.clearWhere(`${code}:`);
+    await this.store.remove(code);
+  }
+
+  private cancelEmptyTimer(code: string): void {
+    this.timers.clear(`${code}:empty`);
   }
 
   private sweep(): void {
@@ -668,7 +942,8 @@ export class RoomManager {
   }
 
   /** Pour les tests : l'état interne d'une table. */
-  peek(code: string): Room | undefined {
-    return this.rooms.get(code);
+  async peek(code: string): Promise<Room | undefined> {
+    const entry = await this.store.load(code);
+    return entry?.room;
   }
 }
