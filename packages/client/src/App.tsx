@@ -130,7 +130,13 @@ export function App() {
   // Une partie finie doit pouvoir se quitter sans passer par la barre
   // d'adresse : le retour au hub apparaît au moment où l'on cherche la sortie,
   // et nulle part ailleurs pendant la partie.
-  const over = room !== null && (room.status === 'finished' || game?.over === true);
+  //
+  // Dès que le panneau de fin est à l'écran, la sortie vit dedans, avec les deux
+  // autres. Flottante, elle se posait au bas de l'écran sans savoir ce qu'il y
+  // avait dessous — et il y avait « Revanche » sur un téléphone, la ligne des
+  // totaux sur un écran de bureau. Ce flotteur ne sert plus qu'au cas où la
+  // table s'est terminée sans que la grille soit là pour le dire.
+  const over = room !== null && room.status === 'finished' && game?.over !== true;
 
   return (
     <div className="relative h-full">

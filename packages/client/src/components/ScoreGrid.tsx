@@ -147,11 +147,12 @@ export interface ScoreGridProps {
   /**
    * Le tableau est le seul objet qui défile de l'écran.
    *
-   * Sur téléphone, la page entière ne défile plus : la scène de dés est amarrée
-   * en bas, dans la zone du pouce, et c'est la grille qui glisse dessous, sous
-   * ses en-têtes collants. On évite ainsi ce que le commentaire d'origine
-   * redoutait à juste titre — un cadre qui défile *à l'intérieur* d'une page qui
-   * défile — en supprimant le second défilement plutôt que le premier.
+   * La page entière ne défile plus : la scène de dés est amarrée — en bas dans
+   * la zone du pouce, à côté quand la largeur abonde — et c'est la grille qui
+   * glisse, sous ses en-têtes collants. On évite ainsi ce que le commentaire
+   * d'origine redoutait à juste titre — un cadre qui défile *à l'intérieur*
+   * d'une page qui défile — en supprimant le second défilement plutôt que le
+   * premier.
    *
    * Amarrée, la grille ne porte plus le défilement elle-même : c'est la table
    * qui l'enveloppe dans le cadre qui glisse, pour que la jauge des 63 et le
@@ -323,15 +324,15 @@ export function ScoreGrid({
   return (
     /*
       La grille défile sous ses en-têtes collants, ce qui garde le nom de case
-      et ma colonne sous les yeux. Sur grand écran elle est bornée en hauteur ;
-      sur téléphone elle prend toute la place que la scène de dés lui laisse, et
-      c'est elle, alors, qui porte le seul défilement de l'écran.
+      et ma colonne sous les yeux.
+
+      Amarrée — c'est-à-dire partout sauf sur les écrans à la fois étroits et
+      bas — elle ne se borne plus elle-même : elle prend exactement la place que
+      la colonne lui laisse, et c'est la table qui porte le défilement. Elle
+      était bornée par `min(78vh, 46rem)`, une hauteur écrite d'avance qui
+      coupait la première ligne sur un écran où tout tenait.
     */
-    <div
-      className={
-        docked ? '' : 'overflow-x-auto lg:max-h-[min(78vh,46rem)] lg:overflow-auto'
-      }
-    >
+    <div className={docked ? '' : 'overflow-x-auto'}>
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">
           Grille de score : les treize cases en lignes, les joueurs en colonnes, dans

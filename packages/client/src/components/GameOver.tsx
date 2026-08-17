@@ -21,6 +21,7 @@ import type { GameView, RoomView, Sheet } from '@yamstom/engine';
 import { seatOf, SPRING } from '../anim/tokens.js';
 import { leaveTable, rematch } from '../lib/actions.js';
 import { nameAtSeat, shownSheetOf, upperPace } from '../lib/store.js';
+import { BackToHub } from './BackToHub.js';
 import { totalsOfSheet } from './ScoreGrid.js';
 import { enumerate } from '../lib/table.js';
 
@@ -118,7 +119,16 @@ export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JS
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      {/*
+        Les trois sorties d'une partie finie, au même endroit.
+
+        Le retour à l'arcade flottait au bas de l'écran, à mi-hauteur du dernier
+        bord : sur un téléphone il tombait **par-dessus « Revanche »**, et sur un
+        écran de bureau par-dessus la ligne des totaux — c'est-à-dire sur les
+        deux seules choses qu'on regarde à ce moment-là. Un lien qui quitte le
+        site n'a rien à faire en travers du bouton qui relance la partie.
+      */}
+      <div className="flex flex-wrap items-stretch gap-2">
         {isHost ? (
           <button
             type="button"
@@ -139,6 +149,7 @@ export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JS
         >
           Quitter
         </button>
+        <BackToHub />
       </div>
     </motion.section>
   );

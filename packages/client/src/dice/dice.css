@@ -147,12 +147,22 @@
   transform: translateY(4px) scale(0.93);
 }
 
-.die-btn:not(:disabled):hover .die-3d {
-  transform: translateY(-5px);
-}
+/*
+ * Le dé se soulève sous le pointeur — et sous le pointeur seulement.
+ *
+ * Au doigt, le survol reste allumé après le tap : un dé qu'on venait de mettre
+ * de côté remontait d'un pixel et se ré-agrandissait, c'est-à-dire qu'il
+ * *défaisait* le geste qu'on venait de faire, à l'œil. La garde est la seule
+ * chose que la scène ait à dire ; un état qui colle la contredit.
+ */
+@media (hover: hover) {
+  .die-btn:not(:disabled):hover .die-3d {
+    transform: translateY(-5px);
+  }
 
-.die-btn[aria-checked='true']:not(:disabled):hover .die-3d {
-  transform: translateY(3px) scale(0.94);
+  .die-btn[aria-checked='true']:not(:disabled):hover .die-3d {
+    transform: translateY(3px) scale(0.94);
+  }
 }
 
 .die-btn:not(:disabled):active .die-3d {

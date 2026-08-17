@@ -320,6 +320,22 @@ textarea {
   padding-right: max(0.75rem, env(safe-area-inset-right));
 }
 
+/*
+ * Sur un écran de bureau, le sous-main reprend sa marge.
+ *
+ * Douze pixels sont ce qu'on concède à un téléphone, où chaque pixel de bordure
+ * est un pixel de grille en moins. Là où la place existe, la feuille doit
+ * paraître posée sur une table plutôt que collée aux bords de la fenêtre.
+ */
+@media (min-width: 64rem) {
+  .desk--docked {
+    padding-top: max(1.25rem, env(safe-area-inset-top));
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    padding-left: max(1.25rem, env(safe-area-inset-left));
+    padding-right: max(1.25rem, env(safe-area-inset-right));
+  }
+}
+
 .desk::before {
   content: '';
   position: absolute;
@@ -1103,10 +1119,19 @@ button:not(:disabled) {
   transform: translateY(1px);
 }
 
-/* La ligne d'une case survolée se détache : on suit sa ligne du regard. */
-.row-slot:hover td,
-.row-slot:hover th {
-  background-color: color-mix(in srgb, var(--bille) 5%, transparent);
+/**
+ * La ligne d'une case survolée se détache : on suit sa ligne du regard.
+ *
+ * Enfermée dans un pointeur qui survole vraiment. Au doigt, le survol s'allume
+ * au tap et **ne s'éteint plus** : on inscrivait dans « Full », et la ligne du
+ * full restait teintée en bleu jusqu'au tap suivant — soit exactement la
+ * couleur d'une case ouverte, sur une case qui venait d'être fermée à jamais.
+ */
+@media (hover: hover) {
+  .row-slot:hover td,
+  .row-slot:hover th {
+    background-color: color-mix(in srgb, var(--bille) 5%, transparent);
+  }
 }
 
 /* ======================================================================

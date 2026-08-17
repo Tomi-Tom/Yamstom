@@ -260,21 +260,30 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
   const identity = seatOf(game.seat);
 
   /**
-   * L'écran amarré : la scène de dés en bas, la grille qui glisse dessus.
+   * L'écran amarré : une hauteur d'écran, et la grille qui glisse dedans.
    *
-   * Sous 1024 px — la même charnière que le `lg:` de la feuille de style — la
-   * page cesse de défiler en entier. Elle défilait sur 1421 px pour 844 de
-   * hauteur : les dés vivaient en haut, la grille commençait au-delà du bord, et
-   * l'on faisait un aller-retour au pouce entre le bouton de lancer et la case
-   * à remplir, deux fois par tour, soixante-dix-huit tours durant. Amarrée en
-   * bas, la scène ne bouge plus ; la grille prend le reste et défile seule.
+   * La page défilait sur 1421 px pour 844 de hauteur : les dés vivaient en haut,
+   * la grille commençait au-delà du bord, et l'on faisait un aller-retour au
+   * pouce entre le bouton de lancer et la case à remplir, deux fois par tour,
+   * soixante-dix-huit tours durant. Amarrée, la scène ne bouge plus ; la grille
+   * prend le reste et défile seule.
+   *
+   * **Le bureau est amarré comme le reste**, et c'est ce qui répare le
+   * défilement qui n'avait pas lieu d'être. La grille y était bornée par une
+   * hauteur écrite d'avance — `min(78vh, 46rem)` — donc calculée pour le pire
+   * cas et appliquée partout : sur un écran de 1080 px, où le carnet entier
+   * tenait avec cent trente pixels de rab, la grille se coupait quand même au
+   * quarante-sixième `rem` et demandait un geste pour lire la ligne des as.
+   * Amarrée, sa hauteur n'est plus devinée : c'est ce que la colonne lui laisse,
+   * ni plus ni moins, et elle ne défile donc que lorsqu'il le faut vraiment.
    */
-  // `diceDock` porte le raisonnement et ses seuils ; ici on n'en tire que deux
-  // interrupteurs : l'écran tient-il sa hauteur, et les deux surfaces sont-elles
-  // côte à côte.
+  // `diceDock` porte le raisonnement et ses seuils ; ici on n'en tire que trois
+  // interrupteurs : l'écran tient-il sa hauteur, les deux surfaces sont-elles
+  // côte à côte, et la colonne des dés a-t-elle la largeur d'en porter plus.
   const dock = diceDock(width, height);
-  const docked = dock === 'amarre' || dock === 'colonnes';
-  const sideBySide = dock === 'colonnes';
+  const docked = dock !== 'page';
+  const sideBySide = dock === 'bureau' || dock === 'colonnes';
+  const roomy = dock === 'bureau';
 
   const layout = override ?? defaultLayout(game.players.length, width);
   const seats = layout === 'complet' ? game.players.map((player) => player.seat) : [game.seat];
@@ -303,7 +312,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
   ).map((option) => (game.options[option.id] ? option.label : `sans ${option.label.toLowerCase()}`));
 
   return (
-    <div className={`desk ${docked ? 'desk--docked' : 'min-h-full overflow-auto p-3 sm:p-5'}`}>
+    <div className={`desk ${docked ? 'desk--docked' : 'min-h-full overflow-auto p-3'}`}>
       <main
         className={`relative z-10 mx-auto flex w-[min(76rem,100%)] flex-col gap-3 ${
           docked ? 'h-full min-h-0' : ''
@@ -397,18 +406,21 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
         <div
           className={
             docked
-              ? `flex min-h-0 flex-1 gap-2 ${sideBySide ? 'flex-row' : 'flex-col'}`
-              : 'grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_28rem]'
+              ? `flex min-h-0 flex-1 gap-3 ${sideBySide ? 'flex-row' : 'flex-col'}`
+              : 'flex flex-col gap-3'
           }
         >
           {/* --- La scène, la jauge --------------------------------------- */}
+          {/* Amarrée et côte à côte, la colonne des dés défile pour son propre
+              compte : sur une fenêtre de bureau très basse, le bouton de lancer
+              doit rester atteignable sans que la grille cède sa place. */}
           <div
             className={
               docked
                 ? sideBySide
-                  ? 'order-2 w-[21rem] shrink-0 overflow-y-auto overscroll-contain'
+                  ? `order-2 flex ${roomy ? 'w-[28rem]' : 'w-[21rem]'} shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain`
                   : 'order-2 shrink-0'
-                : 'flex flex-col gap-3 lg:order-2 lg:sticky lg:top-4'
+                : 'flex flex-col gap-3'
             }
           >
             {game.over ? (
@@ -427,12 +439,12 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
               />
             )}
 
-            {/* La jauge et la règle de maison suivent la scène sur grand écran.
-                Amarrées, elles passeraient devant le tapis de dés une place qui
-                se compte en pixels : elles rejoignent alors la grille, à
-                laquelle elles appartiennent — c'est la même colonne qu'elles
-                commentent. */}
-            {!docked && game.options.bonusSuperieur && (
+            {/* La jauge et la règle de maison suivent la scène là où la colonne
+                des dés a de la place. Sur un écran étroit ou bas, elles lui
+                prendraient une hauteur qui se compte en pixels : elles
+                rejoignent alors la grille, à laquelle elles appartiennent —
+                c'est la même colonne qu'elles commentent. */}
+            {(!docked || roomy) && game.options.bonusSuperieur && (
               <BonusGauge
                 pace={myPace}
                 earned={myTotals.bonus > 0}
@@ -442,7 +454,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
               />
             )}
 
-            {!docked && !game.options.ordreLibre && !game.over && (
+            {(!docked || roomy) && !game.options.ordreLibre && !game.over && (
               <p className="text-[11px]" style={{ color: 'var(--ink-lo)' }}>
                 Inscription dans l’ordre : à chaque tour, une seule case est ouverte, et
                 il faut la remplir même à zéro.
@@ -453,7 +465,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
           {/* --- La grille ------------------------------------------------- */}
           <section
             className={`sheet ruled overflow-hidden p-2 ${
-              docked ? 'order-1 flex min-h-0 flex-1 flex-col' : 'lg:order-1'
+              docked ? 'order-1 flex min-h-0 flex-1 flex-col' : ''
             }`}
           >
             {/* Amarrée, c'est cette enveloppe qui défile — et elle seule dans
@@ -477,7 +489,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
                 <OpponentDigest game={game} room={room} shownSheets={shownSheets} />
               )}
 
-              {docked && game.options.bonusSuperieur && (
+              {docked && !roomy && game.options.bonusSuperieur && (
                 <div className="mt-2">
                   <BonusGauge
                     pace={myPace}
@@ -489,7 +501,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
                 </div>
               )}
 
-              {docked && !game.options.ordreLibre && !game.over && (
+              {docked && !roomy && !game.options.ordreLibre && !game.over && (
                 <p className="mt-2 px-1 text-[11px]" style={{ color: 'var(--ink-lo)' }}>
                   Inscription dans l’ordre : à chaque tour, une seule case est ouverte, et
                   il faut la remplir même à zéro.
