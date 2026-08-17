@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  armedPhrase,
   bonusOutlook,
   cellTone,
   defaultLayout,
+  diceDock,
   facePlacement,
   faceSpin,
   faceTallies,
@@ -124,6 +126,55 @@ describe('defaultLayout', () => {
 
   it('rend les colonnes dès que la place existe', () => {
     expect(defaultLayout(6, 1200)).toBe('complet');
+  });
+});
+
+describe('armedPhrase', () => {
+  it('nomme le geste que l’appareil sait vraiment faire', () => {
+    // À la souris on clique et l'on a une touche Échap ; au doigt, ni l'un ni
+    // l'autre. Une consigne qui décrit une sortie inexistante n'en est pas une.
+    expect(armedPhrase('les as', false)).toContain('second clic');
+    expect(armedPhrase('les as', false)).toContain('Échap');
+    expect(armedPhrase('les as', true)).not.toContain('clic');
+    expect(armedPhrase('les as', true)).not.toContain('Échap');
+    expect(armedPhrase('les as', true)).toContain('Touchez à nouveau');
+  });
+
+  it('dit toujours ce qu’on barre et ce que ça coûte', () => {
+    for (const coarse of [false, true]) {
+      const phrase = armedPhrase('la grande suite', coarse);
+      expect(phrase).toContain('la grande suite');
+      expect(phrase).toContain('0 point');
+    }
+  });
+});
+
+describe('diceDock', () => {
+  it('amarre la scène en bas sur un téléphone debout', () => {
+    // Le bouton de lancer tombe alors dans la zone du pouce, et la grille
+    // défile toute seule au-dessus au lieu d'entraîner la page entière.
+    expect(diceDock(390, 844)).toBe('amarre');
+    expect(diceDock(360, 800)).toBe('amarre');
+    expect(diceDock(768, 1024)).toBe('amarre');
+  });
+
+  it('met la grille et la scène côte à côte sur un téléphone couché', () => {
+    // 390 px de haut ne portent pas un empilement ; 844 de large portent deux
+    // colonnes sans serrer.
+    expect(diceDock(844, 390)).toBe('colonnes');
+    expect(diceDock(800, 360)).toBe('colonnes');
+  });
+
+  it('laisse le grand écran à sa disposition de bureau', () => {
+    expect(diceDock(1280, 900)).toBe('bureau');
+    expect(diceDock(1024, 600)).toBe('bureau');
+  });
+
+  it('retombe sur le défilement de page quand l’écran est court et étroit', () => {
+    // Ni la hauteur d'un empilement ni la largeur de deux colonnes : mieux vaut
+    // une page qui déroule que des commandes hors de l'écran.
+    expect(diceDock(640, 360)).toBe('page');
+    expect(diceDock(480, 400)).toBe('page');
   });
 });
 

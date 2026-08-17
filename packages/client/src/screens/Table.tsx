@@ -55,7 +55,7 @@ import {
   upperPace,
   useStore,
 } from '../lib/store.js';
-import { defaultLayout, slotPhrase, type GridLayout } from '../lib/table.js';
+import { armedPhrase, defaultLayout, diceDock, slotPhrase, type GridLayout } from '../lib/table.js';
 
 export function Table({ room }: { room: RoomView }): JSX.Element {
   const game = useStore((state) => state.game);
@@ -69,17 +69,43 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
 
   const [armed, setArmed] = useState<Slot | null>(null);
 
+  /**
+   * Pointeur sans survol : au doigt, on ne clique pas et l'on n'a pas de Échap.
+   *
+   * Lu une fois au montage, comme dans `useSlotTip` : un appareil ne change pas
+   * de pointeur au milieu d'une partie, et le mesurer à chaque rendu ferait
+   * clignoter la phrase.
+   */
+  const [coarse] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(hover: none)').matches,
+  );
+
   /* --- La disposition --------------------------------------------------- */
 
   const [override, setOverride] = useState<GridLayout | null>(null);
-  const [width, setWidth] = useState(() =>
-    typeof window === 'undefined' ? 1280 : window.innerWidth,
+  // La hauteur compte autant que la largeur : c'est elle qui décide si la scène
+  // de dés peut s'amarrer sous la grille ou doit passer à côté.
+  const [viewport, setViewport] = useState(() =>
+    typeof window === 'undefined'
+      ? { width: 1280, height: 900 }
+      : { width: window.innerWidth, height: window.innerHeight },
   );
+  const { width, height } = viewport;
 
   useEffect(() => {
-    const onResize = () => setWidth(window.innerWidth);
+    const onResize = () =>
+      setViewport({ width: window.innerWidth, height: window.innerHeight });
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    // Certains navigateurs mobiles changent la hauteur avant d'émettre `resize`
+    // à la rotation : la mesure est idempotente, on écoute les deux.
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
   }, []);
 
   /* --- La sortie, qui se demande deux fois ------------------------------- */
@@ -233,6 +259,23 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
   const myTotals = totalsOfSheet(mySheet, game.slots, game.options, game.players[game.seat]?.extraYams ?? 0);
   const identity = seatOf(game.seat);
 
+  /**
+   * L'écran amarré : la scène de dés en bas, la grille qui glisse dessus.
+   *
+   * Sous 1024 px — la même charnière que le `lg:` de la feuille de style — la
+   * page cesse de défiler en entier. Elle défilait sur 1421 px pour 844 de
+   * hauteur : les dés vivaient en haut, la grille commençait au-delà du bord, et
+   * l'on faisait un aller-retour au pouce entre le bouton de lancer et la case
+   * à remplir, deux fois par tour, soixante-dix-huit tours durant. Amarrée en
+   * bas, la scène ne bouge plus ; la grille prend le reste et défile seule.
+   */
+  // `diceDock` porte le raisonnement et ses seuils ; ici on n'en tire que deux
+  // interrupteurs : l'écran tient-il sa hauteur, et les deux surfaces sont-elles
+  // côte à côte.
+  const dock = diceDock(width, height);
+  const docked = dock === 'amarre' || dock === 'colonnes';
+  const sideBySide = dock === 'colonnes';
+
   const layout = override ?? defaultLayout(game.players.length, width);
   const seats = layout === 'complet' ? game.players.map((player) => player.seat) : [game.seat];
   const crowded = game.players.length >= 5;
@@ -242,10 +285,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
       ? forcedSlotFor(game)
       : null;
 
-  const armedNotice =
-    armed === null
-      ? null
-      : `Barrer ${slotPhrase(armed)} — 0 point. Un second clic valide, Échap annule.`;
+  const armedNotice = armed === null ? null : armedPhrase(slotPhrase(armed), coarse);
 
   const inked =
     beat !== null && beat.event.type === 'slot-scored'
@@ -263,18 +303,36 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
   ).map((option) => (game.options[option.id] ? option.label : `sans ${option.label.toLowerCase()}`));
 
   return (
-    <div className="desk min-h-full overflow-auto p-3 sm:p-5">
-      <main className="relative z-10 mx-auto flex w-[min(76rem,100%)] flex-col gap-3">
-        <header className="sheet flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
+    <div className={`desk ${docked ? 'desk--docked' : 'min-h-full overflow-auto p-3 sm:p-5'}`}>
+      <main
+        className={`relative z-10 mx-auto flex w-[min(76rem,100%)] flex-col gap-3 ${
+          docked ? 'h-full min-h-0' : ''
+        }`}
+      >
+        <header className="sheet flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
+          {/*
+            Sur téléphone, le bandeau se réduit au code et aux deux commandes.
+
+            Le format de la partie et les variantes sont des faits qu'on lit une
+            fois, au salon, et qui ne changent plus : ils prenaient ici cent dix
+            pixels de large, ce qui faisait passer l'en-tête à trois lignes — la
+            pastille du thème seule sur la première, « Quitter » seul sur la
+            troisième — soit cent trente pixels de haut sur huit cents pour deux
+            phrases qu'on ne relit pas. Ils restent lisibles aux lecteurs
+            d'écran, et reviennent à l'écran dès qu'il y a la place.
+          */}
           <div className="flex items-baseline gap-3">
             <span className="stamp tnum text-xl leading-none font-bold">{room.code}</span>
-            <span className="text-[11px] font-semibold" style={{ color: 'var(--ink-lo)' }}>
+            <span
+              className="text-[11px] font-semibold max-sm:sr-only"
+              style={{ color: 'var(--ink-lo)' }}
+            >
               {game.slots.length} cases · {game.players.length} joueurs
             </span>
           </div>
           <div className="flex flex-1 flex-wrap items-center justify-end gap-3">
             {houseRules.length > 0 && (
-              <p className="text-[11px]" style={{ color: 'var(--ink-lo)' }}>
+              <p className="text-[11px] max-sm:sr-only" style={{ color: 'var(--ink-lo)' }}>
                 <span className="font-bold">Variantes :</span>{' '}
                 {houseRules.join(' · ')}
               </p>
@@ -317,24 +375,42 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
           </div>
         </header>
 
-        <SeatBar
-          room={room}
-          game={game}
-          shownSheets={shownSheets}
-          remaining={deadline === null ? null : remaining}
-          ratio={ratio}
-          forcedSlot={forced}
-        />
+        <div className="shrink-0">
+          <SeatBar
+            room={room}
+            game={game}
+            shownSheets={shownSheets}
+            remaining={deadline === null ? null : remaining}
+            ratio={ratio}
+            forcedSlot={forced}
+          />
+        </div>
 
         {/*
           La scène de dés vient en premier dans le document, et passe à droite
-          sur grand écran par `order`. C'est l'ordre du clavier qui commande :
-          treize cases de grille avant d'atteindre le bouton de relance, c'est
-          treize tabulations par tour pour qui ne navigue pas à la souris.
+          sur grand écran — en bas sur téléphone — par `order`. C'est l'ordre du
+          clavier qui commande : treize cases de grille avant d'atteindre le
+          bouton de relance, c'est treize tabulations par tour pour qui ne
+          navigue pas à la souris. Amarrée en bas, elle tombe en plus dans la
+          zone que le pouce atteint sans que la main se déplace.
         */}
-        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_28rem]">
+        <div
+          className={
+            docked
+              ? `flex min-h-0 flex-1 gap-2 ${sideBySide ? 'flex-row' : 'flex-col'}`
+              : 'grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_28rem]'
+          }
+        >
           {/* --- La scène, la jauge --------------------------------------- */}
-          <div className="flex flex-col gap-3 lg:order-2 lg:sticky lg:top-4">
+          <div
+            className={
+              docked
+                ? sideBySide
+                  ? 'order-2 w-[21rem] shrink-0 overflow-y-auto overscroll-contain'
+                  : 'order-2 shrink-0'
+                : 'flex flex-col gap-3 lg:order-2 lg:sticky lg:top-4'
+            }
+          >
             {game.over ? (
               <GameOver
                 game={game}
@@ -351,7 +427,12 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
               />
             )}
 
-            {game.options.bonusSuperieur && (
+            {/* La jauge et la règle de maison suivent la scène sur grand écran.
+                Amarrées, elles passeraient devant le tapis de dés une place qui
+                se compte en pixels : elles rejoignent alors la grille, à
+                laquelle elles appartiennent — c'est la même colonne qu'elles
+                commentent. */}
+            {!docked && game.options.bonusSuperieur && (
               <BonusGauge
                 pace={myPace}
                 earned={myTotals.bonus > 0}
@@ -361,7 +442,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
               />
             )}
 
-            {!game.options.ordreLibre && !game.over && (
+            {!docked && !game.options.ordreLibre && !game.over && (
               <p className="text-[11px]" style={{ color: 'var(--ink-lo)' }}>
                 Inscription dans l’ordre : à chaque tour, une seule case est ouverte, et
                 il faut la remplir même à zéro.
@@ -370,21 +451,57 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
           </div>
 
           {/* --- La grille ------------------------------------------------- */}
-          <section className="sheet ruled overflow-hidden p-2 lg:order-1">
-            <ScoreGrid
-              game={game}
-              room={room}
-              seats={seats}
-              shownSheets={shownSheets}
-              armed={armed}
-              frozen={syncing}
-              inked={inked}
-              pinMine={layout === 'complet' && game.players.length > 2}
-              onActivate={onActivate}
-            />
+          <section
+            className={`sheet ruled overflow-hidden p-2 ${
+              docked ? 'order-1 flex min-h-0 flex-1 flex-col' : 'lg:order-1'
+            }`}
+          >
+            {/* Amarrée, c'est cette enveloppe qui défile — et elle seule dans
+                tout l'écran. `overscroll-contain` empêche le geste de fuir vers
+                la page derrière une fois la grille au bout. */}
+            <div className={docked ? 'min-h-0 flex-1 overflow-auto overscroll-contain' : ''}>
+              <ScoreGrid
+                game={game}
+                room={room}
+                seats={seats}
+                shownSheets={shownSheets}
+                armed={armed}
+                frozen={syncing}
+                inked={inked}
+                pinMine={layout === 'complet' && game.players.length > 2}
+                docked={docked}
+                onActivate={onActivate}
+              />
+
+              {docked && layout === 'resume' && (
+                <OpponentDigest game={game} room={room} shownSheets={shownSheets} />
+              )}
+
+              {docked && game.options.bonusSuperieur && (
+                <div className="mt-2">
+                  <BonusGauge
+                    pace={myPace}
+                    earned={myTotals.bonus > 0}
+                    color={identity.color}
+                    shade={identity.shade}
+                    celebrating={celebrating}
+                  />
+                </div>
+              )}
+
+              {docked && !game.options.ordreLibre && !game.over && (
+                <p className="mt-2 px-1 text-[11px]" style={{ color: 'var(--ink-lo)' }}>
+                  Inscription dans l’ordre : à chaque tour, une seule case est ouverte, et
+                  il faut la remplir même à zéro.
+                </p>
+              )}
+            </div>
 
             {crowded && (
-              <div className="flex justify-center border-t px-2 pt-2" style={{ borderColor: 'var(--rule)' }}>
+              <div
+                className="flex shrink-0 justify-center border-t px-2 pt-2"
+                style={{ borderColor: 'var(--rule)' }}
+              >
                 <button
                   type="button"
                   onClick={() => setOverride(layout === 'complet' ? 'resume' : 'complet')}
@@ -397,7 +514,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
               </div>
             )}
 
-            {layout === 'resume' && (
+            {layout === 'resume' && !docked && (
               <OpponentDigest game={game} room={room} shownSheets={shownSheets} />
             )}
           </section>

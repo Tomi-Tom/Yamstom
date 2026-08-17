@@ -223,6 +223,22 @@ body,
   height: 100%;
 }
 
+/**
+ * La hauteur réelle du téléphone, barres comprises.
+ *
+ * `100%` se résout sur le viewport *large*, celui qu'on aurait si la barre
+ * d'adresse était rétractée : la feuille dépassait donc dessous, et le bas du
+ * tapis de dés — c'est-à-dire le bouton de lancer — se retrouvait sous la
+ * barre. `100dvh` suit la barre pendant qu'elle glisse.
+ */
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);
@@ -231,6 +247,40 @@ body {
   transition: background 260ms ease, color 260ms ease;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
+  /*
+   * Un dé se tape et une case se tape : le double-tap qui zoome et l'appui long
+   * qui sélectionne du texte tombent forcément sur l'un ou sur l'autre, et une
+   * grille agrandie de moitié au milieu d'un tour ne se remet pas droite toute
+   * seule. `manipulation` garde le défilement et le pincement volontaire, et
+   * supprime au passage le délai de 300 ms du double-tap.
+   */
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/**
+ * Seize pixels dans les champs, plancher et non plafond.
+ *
+ * En dessous de seize, Safari iOS zoome sur le champ dès la mise au point et ne
+ * dézoome jamais tout seul : on entrait son pseudo et l'on se retrouvait sur
+ * une page agrandie dont il fallait sortir au pincement. La règle vit dans
+ * `base` pour que les champs qui écrivent plus grand — le code de table, en
+ * 3xl — gardent leur taille : c'est un minimum, pas une uniformisation.
+ */
+@layer base {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 /* Chiffres tabulaires : un total ne doit jamais décaler ce qui l'entoure. */
@@ -250,6 +300,24 @@ body {
   background:
     radial-gradient(120% 80% at 50% 0%, rgb(255 255 255 / 0.5) 0%, transparent 60%),
     linear-gradient(180deg, var(--color-paper-200) 0%, var(--color-paper-300) 100%);
+}
+
+/**
+ * Le bureau amarré : une hauteur d'écran, pas une de plus.
+ *
+ * La page ne défile plus ; la grille défile dedans, sous des en-têtes collants,
+ * et la scène de dés reste posée en bas. Le rembourrage bas prend l'inset de la
+ * barre d'accueil : le bouton de lancer est le geste le plus fréquent du jeu, et
+ * un bouton sous la barre d'accueil de l'iPhone est un bouton mort — le geste de
+ * balayage du système part à sa place.
+ */
+.desk--docked {
+  height: 100%;
+  overflow: hidden;
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
 }
 
 .desk::before {
@@ -330,6 +398,10 @@ body {
  * appuie, comme un tampon sur du papier.
  */
 .btn-ink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
   background: linear-gradient(180deg, #33538a 0%, var(--bille) 62%, #1b3159 100%);
   color: #f7f1e4;
   border-radius: 10px;
@@ -358,8 +430,18 @@ body {
   cursor: not-allowed;
 }
 
-/** Bouton discret : un trait au crayon, rien de plus. */
+/**
+ * Bouton discret : un trait au crayon, rien de plus.
+ *
+ * Discret veut dire peu voyant, pas petit : « Quitter » et « Ma colonne seule »
+ * faisaient 34 px de haut, et l'on tapait à côté. La hauteur minimale vaut pour
+ * les deux, la sobriété reste dans les couleurs.
+ */
 .btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
   background: color-mix(in srgb, var(--paper-mine) 70%, transparent);
   color: var(--ink-mid);
   border: 1px solid var(--rule-firm);
@@ -418,6 +500,7 @@ body {
  * le trajet disparaît.
  */
 .signature-nom {
+  position: relative;
   color: var(--ink-mid);
   padding-bottom: 5px;
   background-image:
@@ -433,6 +516,20 @@ body {
   transition:
     background-size 300ms cubic-bezier(0.2, 0.8, 0.3, 1),
     color 200ms ease;
+}
+
+/*
+ * La cible déborde le mot sans déplacer une lettre.
+ *
+ * Le crédit fait 51 × 19 px : c'est un lien, donc une chose qu'on touche, donc
+ * une chose qu'on rate. Le grossir gâcherait la discrétion qui fait tout son
+ * intérêt ; on étend la zone sensible par un calque invisible, et la phrase
+ * reste exactement la phrase.
+ */
+.signature-nom::after {
+  content: '';
+  position: absolute;
+  inset: -0.8rem -0.6rem;
 }
 
 .signature-nom:hover,
@@ -603,7 +700,10 @@ button:not(:disabled) {
   align-items: center;
   gap: 0.3rem;
   width: 100%;
-  padding: 0.55rem 0;
+  /* Même hauteur que la case qu'il désigne : la ligne entière devient une
+     cible, et l'explication s'ouvre sans viser les treize pixels du texte. */
+  min-height: 2.75rem;
+  padding: 0.4rem 0;
   border: 0;
   background: none;
   color: inherit;
@@ -631,6 +731,26 @@ button:not(:disabled) {
   opacity: 1;
   background: var(--bille);
   color: var(--color-paper-50);
+}
+
+/**
+ * Là où l'on ne survole pas, le point d'interrogation est toujours là.
+ *
+ * Il n'apparaissait qu'au survol : sur un téléphone, la seule aide de l'écran
+ * était donc invisible — treize noms de cases dont rien ne disait qu'ils
+ * répondaient au doigt. Il reste pâle, pour ne pas transformer la colonne en
+ * rangée de boutons, mais il existe.
+ */
+@media (hover: none) {
+  .slot-help {
+    opacity: 0.5;
+  }
+
+  .slot-name[aria-expanded='true'] .slot-help {
+    opacity: 1;
+    background: var(--bille);
+    color: var(--color-paper-50);
+  }
 }
 
 .slot-name:focus-visible {
@@ -829,6 +949,31 @@ button:not(:disabled) {
   opacity: 0.7;
 }
 
+/**
+ * Couché, la bande des sièges se resserre.
+ *
+ * Trois cent quatre-vingt-dix pixels de haut : l'en-tête et la bande des sièges
+ * en prenaient cent quarante à eux deux, soit plus du tiers, pour deux
+ * informations qu'on consulte du coin de l'œil. Les cadres gardent leurs trois
+ * clés — teinte, initiale, motif — et perdent seulement leur marge.
+ */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 1023px) {
+  .seat-card {
+    gap: 0.45rem;
+    padding: 0.3rem 0.6rem 0.4rem;
+  }
+
+  .seat-mark {
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.65rem;
+  }
+
+  .seat-strip {
+    padding-top: 0;
+  }
+}
+
 /* --- Le temps ----------------------------------------------------------- */
 
 /**
@@ -932,7 +1077,12 @@ button:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.3rem 0.6rem;
+  /* 44 px de haut : c'est un bouton d'en-tête, pas une étiquette. Il en
+     faisait 26, ce qui, entre deux autres commandes, se rate au doigt. */
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.8rem;
+  justify-content: center;
   border: 0;
   border-radius: 999px;
   background: color-mix(in srgb, var(--paper-mine) 70%, transparent);

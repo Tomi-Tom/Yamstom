@@ -57,12 +57,17 @@ export function Home({ initialCode }: { initialCode: string }) {
         transition={SPRING.panel}
         className="sheet ruled margin-rule relative z-10 w-[min(27rem,100%)] p-7 pl-9"
       >
-        <div className="absolute top-5 right-5 flex items-center gap-2">
-          <ThemeToggle />
-          <BackToHub />
+        {/* Les cinq dés et les deux commandes vivent sur la même ligne, en flux.
+            Posées en `absolute`, les commandes passaient par-dessus les dés dès
+            que la feuille descendait sous 400 px : sur un téléphone, on tapait
+            « Arcade » à travers un dé. */}
+        <div className="flex items-center justify-between gap-3">
+          <Hand />
+          <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle />
+            <BackToHub />
+          </div>
         </div>
-
-        <Hand />
 
         <h1 className="mt-5 text-[2.9rem] leading-none font-bold tracking-tight">
           Yams<span style={{ color: 'var(--crayon)' }}>tom</span>
@@ -81,7 +86,9 @@ export function Home({ initialCode }: { initialCode: string }) {
               maxLength={MAX_NAME_LENGTH}
               autoFocus
               placeholder="Jean-Mi"
-              className="field w-full px-3.5 py-3 text-sm"
+              /* `text-base` et pas `text-sm` : sous seize pixels, Safari iOS
+                 zoome sur le champ à la mise au point et n'en revient pas. */
+              className="field w-full px-3.5 py-3 text-base"
             />
           </Field>
 
@@ -139,14 +146,19 @@ export function Home({ initialCode }: { initialCode: string }) {
 function Hand() {
   const faces = [4, 2, 6, 3, 4];
   return (
-    <div className="flex items-end gap-2" aria-hidden="true">
+    /* Les dés cèdent la place, jamais les commandes : sur un écran étroit, le
+       dernier dé sort du cadre plutôt que de recouvrir « Arcade ». */
+    <div className="flex min-w-0 items-end gap-2 overflow-hidden" aria-hidden="true">
       {faces.map((face, index) => (
         <motion.span
           key={index}
           initial={{ y: -10, opacity: 0, rotate: 0 }}
           animate={{ y: 0, opacity: 1, rotate: (index - 2) * 3 }}
           transition={{ ...SPRING.badge, delay: 0.05 * index }}
-          className="grid size-8 grid-cols-3 grid-rows-3 gap-px rounded-[5px] p-1.5"
+          // `shrink-0` : un dé se coupe, il ne s'aplatit pas. Sans lui, la
+          // ligne rétrécissait les cinq cubes en lamelles plutôt que d'en
+          // laisser un sortir du cadre.
+          className="grid size-8 shrink-0 grid-cols-3 grid-rows-3 gap-px rounded-[5px] p-1.5"
           style={{
             background: 'linear-gradient(160deg, var(--paper-mine) 0%, var(--color-paper-200) 100%)',
             border: '1px solid var(--color-paper-400)',

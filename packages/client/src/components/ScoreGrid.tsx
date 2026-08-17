@@ -144,6 +144,20 @@ export interface ScoreGridProps {
   inked: { seat: number; slot: Slot; id: number } | null;
   /** Épingler ma colonne au bord droit : seulement quand le tableau peut défiler. */
   pinMine: boolean;
+  /**
+   * Le tableau est le seul objet qui défile de l'écran.
+   *
+   * Sur téléphone, la page entière ne défile plus : la scène de dés est amarrée
+   * en bas, dans la zone du pouce, et c'est la grille qui glisse dessous, sous
+   * ses en-têtes collants. On évite ainsi ce que le commentaire d'origine
+   * redoutait à juste titre — un cadre qui défile *à l'intérieur* d'une page qui
+   * défile — en supprimant le second défilement plutôt que le premier.
+   *
+   * Amarrée, la grille ne porte plus le défilement elle-même : c'est la table
+   * qui l'enveloppe dans le cadre qui glisse, pour que la jauge des 63 et le
+   * résumé des adversaires glissent avec elle plutôt que de rester en marge.
+   */
+  docked: boolean;
   onActivate: (slot: Slot) => void;
 }
 
@@ -169,6 +183,7 @@ export function ScoreGrid({
   frozen,
   inked,
   pinMine,
+  docked,
   onActivate,
 }: ScoreGridProps): JSX.Element {
   const tip = useSlotTip();
@@ -215,10 +230,12 @@ export function ScoreGrid({
           <button
             type="button"
             className="slot-name"
-            onMouseEnter={(event) => tip.open(slot, event.currentTarget)}
-            onMouseLeave={tip.close}
-            onFocus={(event) => tip.open(slot, event.currentTarget)}
-            onBlur={tip.close}
+            onClick={tip.coarse ? (event) => tip.toggle(slot, event.currentTarget) : undefined}
+            onMouseEnter={tip.coarse ? undefined : (event) => tip.open(slot, event.currentTarget)}
+            onMouseLeave={tip.coarse ? undefined : tip.close}
+            onFocus={tip.coarse ? undefined : (event) => tip.open(slot, event.currentTarget)}
+            onBlur={tip.coarse ? undefined : tip.close}
+            aria-expanded={tip.coarse ? tip.tip?.slot === slot : undefined}
             aria-describedby={tip.tip?.slot === slot ? 'slot-tip' : undefined}
           >
             {copy.label}
@@ -305,13 +322,16 @@ export function ScoreGrid({
 
   return (
     /*
-      Sur grand écran la grille est bornée en hauteur : elle défile sous ses
-      en-têtes collants, ce qui garde le nom de case et ma colonne sous les yeux.
-      Sur petit écran on ne borne rien — un cadre qui défile à l'intérieur d'une
-      page qui défile est le pire objet tactile qui soit, et la page entière
-      déroule très bien treize lignes.
+      La grille défile sous ses en-têtes collants, ce qui garde le nom de case
+      et ma colonne sous les yeux. Sur grand écran elle est bornée en hauteur ;
+      sur téléphone elle prend toute la place que la scène de dés lui laisse, et
+      c'est elle, alors, qui porte le seul défilement de l'écran.
     */
-    <div className="overflow-x-auto lg:max-h-[min(78vh,46rem)] lg:overflow-auto">
+    <div
+      className={
+        docked ? '' : 'overflow-x-auto lg:max-h-[min(78vh,46rem)] lg:overflow-auto'
+      }
+    >
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">
           Grille de score : les treize cases en lignes, les joueurs en colonnes, dans

@@ -58,7 +58,17 @@ export function FaceCounters({
     <div
       role="group"
       aria-label="Garder ou relâcher tous les dés d’une face"
-      className="flex flex-wrap items-center justify-center gap-1"
+      /*
+        Six colonnes, jamais cinq et une.
+
+        En rangée souple, la sixième face passait à la ligne sous 380 px : elle
+        se retrouvait seule, décalée, et le rang des six faces — la seule chose
+        qui rende cette rangée lisible d'un coup d'œil — changeait d'un écran à
+        l'autre. La grille tient les six positions quoi qu'il arrive ; c'est la
+        largeur de chaque bouton qui s'ajuste, et elle reste au-dessus du
+        plancher du pouce dès 360 px.
+      */
+      className="grid grid-cols-6 items-center gap-1"
     >
       {tallies.map((tally) => {
         const absent = tally.count === 0;
@@ -72,7 +82,12 @@ export function FaceCounters({
             aria-pressed={tally.all}
             disabled={!enabled}
             onClick={() => onToggleFace(tally.face)}
-            className="flex min-h-9 items-center gap-1 rounded-lg px-1.5 py-1.5 transition"
+            /*
+              Onze unités de haut et de large, soit 44 px : ces boutons sont le
+              geste le plus fréquent du tour — « je garde mes quatre » — et ils
+              faisaient 40 × 36. Sous le pouce, on relâchait la face d'à côté.
+            */
+            className="flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-lg px-1 py-1.5 transition"
             style={{
               background: tally.all ? 'var(--bille)' : 'color-mix(in srgb, var(--paper-mine) 72%, transparent)',
               color: tally.all ? 'var(--paper-other)' : absent ? 'var(--color-ink-300)' : 'var(--ink-hi)',

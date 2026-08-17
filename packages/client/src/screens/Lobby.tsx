@@ -293,8 +293,16 @@ function SeatRow({
           <button
             type="button"
             onClick={() => void removeBot(seat)}
-            className="grid size-6 place-items-center rounded-full text-sm transition hover:brightness-95"
-            style={{ background: 'var(--color-paper-200)', color: 'var(--ink-mid)' }}
+            /* La pastille reste petite — on ne retire pas un robot deux fois par
+               minute — mais la cible fait ses 44 px : le retrait négatif étend la
+               zone touchable au-delà du disque sans écarter la ligne du siège.
+               Elle faisait 24 × 24, coincée au bord droit d'une rangée. */
+            className="-m-2.5 grid size-11 place-items-center rounded-full text-sm transition hover:brightness-95"
+            style={{
+              background:
+                'radial-gradient(circle, var(--color-paper-200) 0 0.75rem, transparent 0.75rem)',
+              color: 'var(--ink-mid)',
+            }}
           >
             <span aria-hidden="true">×</span>
             <span className="sr-only">Retirer le robot {player.name}</span>
@@ -414,7 +422,11 @@ function TurnClockPicker({ options, editable }: { options: RoomOptions; editable
                 if (!editable || active) return;
                 void updateOptions({ tempsParTour: choice.value });
               }}
-              className="tnum rounded-lg px-3 py-1.5 text-sm font-bold transition"
+              /* Six pastilles serrées sur deux lignes : elles faisaient 62 × 36
+                 et l'on décalait d'un cran sans le vouloir. Le plancher tactile
+                 s'applique aux réglages comme au reste — c'est même là qu'on le
+                 rate le plus, parce qu'ils ont l'air secondaires. */
+              className="tnum inline-flex min-h-11 items-center rounded-lg px-3 py-1.5 text-sm font-bold transition"
               style={{
                 cursor: editable ? 'pointer' : 'default',
                 background: active

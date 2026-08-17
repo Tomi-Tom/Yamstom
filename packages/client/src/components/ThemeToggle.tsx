@@ -53,8 +53,16 @@ export function ThemeToggle({ className = '' }: { className?: string }): JSX.Ele
       aria-pressed={dark}
       title={dark ? 'Passer en clair' : 'Passer en sombre'}
     >
-      <span aria-hidden="true">{dark ? '☾' : '☀'}</span>
-      <span>{dark ? 'Sombre' : 'Clair'}</span>
+      {/* Seul à l'écran, le symbole doit se voir : à la taille du libellé
+          disparu, il ne restait qu'un point sur un bouton rond. */}
+      <span aria-hidden="true" className="text-base leading-none sm:text-[0.68rem]">
+        {dark ? '☾' : '☀'}
+      </span>
+      {/* Le mot disparaît sur les écrans étroits : le soleil et la lune se
+          lisent seuls, et c'est la barre du haut entière qui passait à trois
+          lignes pour deux syllabes. Le libellé reste pour les lecteurs
+          d'écran, où il n'a jamais coûté un pixel. */}
+      <span className="max-sm:sr-only">{dark ? 'Sombre' : 'Clair'}</span>
     </button>
   );
 }

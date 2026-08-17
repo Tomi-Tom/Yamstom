@@ -135,6 +135,10 @@ export function SlotTip({ slot, options, anchor }: SlotTipProps): JSX.Element {
   return (
     <motion.div
       className="tip"
+      // L'identifiant que pointe `aria-describedby` sur le nom de case : sans
+      // lui, la référence ne désignait rien et l'explication n'était annoncée
+      // à personne.
+      id="slot-tip"
       role="tooltip"
       initial={{ opacity: 0, x: flip ? 6 : -6, scale: 0.97 }}
       animate={{ opacity: 1, x: 0, scale: 1 }}
@@ -164,20 +168,35 @@ export function SlotTip({ slot, options, anchor }: SlotTipProps): JSX.Element {
 }
 
 /**
- * Le survol d'un nom de case, avec sa temporisation.
+ * Le survol d'un nom de case, avec sa temporisation — et son appui, ailleurs.
  *
  * Un délai à l'ouverture évite que la bulle clignote quand le regard traverse
  * la colonne des noms pour aller ailleurs. Aucun délai à la fermeture : une
  * bulle qui s'attarde recouvre ce qu'on voulait voir.
+ *
+ * Sur un écran tactile il n'y a pas de survol, et c'est toute l'aide de l'écran
+ * qui disparaissait avec lui — précisément là où le barème est le moins facile
+ * à retrouver. `toggle` prend le relais : un appui ouvre, un second referme, un
+ * appui sur une autre case déplace la bulle. `coarse` est lu une fois au
+ * montage, pas mesuré à chaque rendu : un appareil ne change pas de pointeur au
+ * milieu d'une partie.
  */
 export function useSlotTip(): {
   tip: { slot: Slot; anchor: { x: number; y: number } } | null;
+  coarse: boolean;
   open: (slot: Slot, element: HTMLElement) => void;
+  toggle: (slot: Slot, element: HTMLElement) => void;
   close: () => void;
 } {
   const [tip, setTip] = useState<{ slot: Slot; anchor: { x: number; y: number } } | null>(null);
   const [pending, setPending] = useState<{ slot: Slot; anchor: { x: number; y: number } } | null>(
     null,
+  );
+  const [coarse] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(hover: none)').matches,
   );
 
   useEffect(() => {
@@ -186,16 +205,47 @@ export function useSlotTip(): {
     return () => clearTimeout(timer);
   }, [pending]);
 
-  return {
-    tip,
-    open: (slot, element) => {
-      const box = element.getBoundingClientRect();
-      setPending({ slot, anchor: { x: box.right, y: box.top } });
-    },
-    close: () => {
+  // Au doigt, la bulle se referme aussi quand on touche ailleurs : sans cela
+  // elle resterait posée sur la grille jusqu'au prochain nom de case.
+  useEffect(() => {
+    if (!coarse || tip === null) return;
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('.slot-name')) return;
       setPending(null);
       setTip(null);
+    };
+    window.addEventListener('pointerdown', onPointer);
+    return () => window.removeEventListener('pointerdown', onPointer);
+  }, [coarse, tip]);
+
+  const anchorOf = (element: HTMLElement) => {
+    const box = element.getBoundingClientRect();
+    return { x: box.right, y: box.top };
+  };
+
+  const close = () => {
+    setPending(null);
+    setTip(null);
+  };
+
+  return {
+    tip,
+    coarse,
+    open: (slot, element) => {
+      setPending({ slot, anchor: anchorOf(element) });
     },
+    toggle: (slot, element) => {
+      if (tip?.slot === slot || pending?.slot === slot) {
+        close();
+        return;
+      }
+      // Au doigt, pas de temporisation : le geste est délibéré, et attendre
+      // cent trente millisecondes après un appui passe pour une panne.
+      setPending(null);
+      setTip({ slot, anchor: anchorOf(element) });
+    },
+    close,
   };
 }
 

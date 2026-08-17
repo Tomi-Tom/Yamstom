@@ -213,6 +213,65 @@ export function defaultLayout(playerCount: number, width: number): GridLayout {
 }
 
 /* ------------------------------------------------------------------ */
+/* L'amarrage de la scène de dés                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Où vit la scène de dés, selon la place.
+ *
+ * Trois réponses, et une seule raison : **le bouton de lancer et la case à
+ * remplir doivent être atteignables sans naviguer**. Sur téléphone debout, la
+ * page mesurait 1421 px pour 844 de haut ; les dés vivaient en haut, la grille
+ * commençait hors de l'écran, et l'on faisait l'aller-retour deux fois par tour
+ * pendant soixante-dix-huit tours.
+ *
+ * — `bureau` : grand écran. Rien ne change, la page défile et la scène tient
+ *   dans sa colonne collante à droite.
+ * — `amarre` : téléphone debout. La scène se pose en bas, dans la zone du
+ *   pouce ; la grille prend le reste et défile seule, sous ses en-têtes.
+ * — `colonnes` : téléphone couché. La grille à gauche, la scène à droite : la
+ *   hauteur manque pour empiler, mais la largeur abonde.
+ * — `page` : la page défile en entier, la scène suit le flux. C'est le repli
+ *   des écrans à la fois courts et étroits, où ni l'empilement ni les deux
+ *   colonnes ne tiennent. Laid, mais tout reste atteignable.
+ */
+export type DiceDock = 'bureau' | 'amarre' | 'colonnes' | 'page';
+
+/** En deçà, la scène de dés ne tient plus sous la grille : il faut la largeur. */
+export const SHORT_HEIGHT = 560;
+
+/** Largeur minimale pour poser la grille et la scène côte à côte. */
+export const SPLIT_WIDTH = 700;
+
+/** Au-delà, la disposition de bureau à deux colonnes s'applique d'elle-même. */
+export const DESK_WIDTH = 1024;
+
+export function diceDock(width: number, height: number): DiceDock {
+  if (width >= DESK_WIDTH) return 'bureau';
+  if (height >= SHORT_HEIGHT) return 'amarre';
+  return width >= SPLIT_WIDTH ? 'colonnes' : 'page';
+}
+
+/* ------------------------------------------------------------------ */
+/* Le mot qui accompagne un barrage armé                               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Ce qu'on dit à quelqu'un qui s'apprête à barrer une case.
+ *
+ * La phrase parlait de « second clic » et de touche Échap : sur un téléphone,
+ * ni l'un ni l'autre n'existent. Elle décrivait donc une sortie qu'on ne pouvait
+ * pas prendre, au seul moment de la partie où l'on a besoin d'entendre qu'on
+ * peut encore reculer. Le geste, lui, existe des deux côtés — c'est son nom qui
+ * change.
+ */
+export function armedPhrase(what: string, coarse: boolean): string {
+  return coarse
+    ? `Barrer ${what} — 0 point. Touchez à nouveau pour valider, ailleurs pour annuler.`
+    : `Barrer ${what} — 0 point. Un second clic valide, Échap annule.`;
+}
+
+/* ------------------------------------------------------------------ */
 /* La marche vers les 63                                               */
 /* ------------------------------------------------------------------ */
 

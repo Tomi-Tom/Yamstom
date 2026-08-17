@@ -158,7 +158,7 @@ export function DiceScene({
   return (
     <section
       aria-label="Les dés"
-      className="card relative flex flex-col gap-3 p-4"
+      className="dice-scene card relative flex flex-col gap-3 p-4"
       style={{
         background: `linear-gradient(180deg, ${identity.wash}, transparent 55%), color-mix(in srgb, var(--paper-mine) 78%, transparent)`,
         boxShadow: `inset 0 0 0 2px ${identity.color}, var(--lift-1)`,
@@ -186,7 +186,7 @@ export function DiceScene({
       </header>
 
       {/* Les cinq positions, dans un ordre qui ne bouge jamais de la partie (R23). */}
-      <div className="dice-table flex flex-wrap items-center justify-center gap-0.5 sm:gap-1">
+      <div className="dice-table flex flex-wrap items-center justify-center">
         {POSITIONS.map((index) => (
           <Die
             key={index}
@@ -334,7 +334,7 @@ function ActionBar({
             : rollLabel(reroll, game.rollsLeft)}
         </button>
         {notice ?? (
-          <p className="text-center text-[11px]" style={{ color: 'var(--ink-lo)' }}>
+          <p className="dice-hint text-center text-[11px]" style={{ color: 'var(--ink-lo)' }}>
             {mulliganOffer && game.rollsLeft === 0
               ? 'Un seul quatrième lancer par partie. Sinon, choisissez une case.'
               : 'Touchez un dé pour le garder · touches 1 à 6 pour une face entière'}
