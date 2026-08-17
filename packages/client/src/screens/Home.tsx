@@ -13,6 +13,7 @@ import { DEFAULT_OPTIONS } from '@yamstom/engine';
 
 import { SPRING } from '../anim/tokens.js';
 import { BackToHub } from '../components/BackToHub.js';
+import { Signature } from '../components/Signature.js';
 import { ThemeToggle } from '../components/ThemeToggle.js';
 import { createTable, joinTable } from '../lib/actions.js';
 import { loadName, MAX_NAME_LENGTH } from '../lib/identity.js';
@@ -119,6 +120,10 @@ export function Home({ initialCode }: { initialCode: string }) {
             {mode === 'create' ? 'Ouvrir la table' : 'Rejoindre la table'}
           </button>
         </form>
+
+        {/* En bas de la feuille, là où on signe. La partie commencée, plus
+            personne ne cherche le nom de l'auteur. */}
+        <Signature className="mt-6 text-right" />
       </motion.main>
     </div>
   );
