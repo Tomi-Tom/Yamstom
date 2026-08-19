@@ -47,10 +47,18 @@ export const ACK_TIMEOUT_MS = 8_000;
  *
  * Le navigateur exige un schéma WebSocket : on convertit `https` en `wss` et
  * `http` en `ws`, et on colle le chemin du canal.
+ *
+ * Une page servie en `https` impose `wss`, **quoi que dise l'adresse
+ * configurée**. Le navigateur refuse d'ouvrir un canal en clair depuis une page
+ * sûre, et il le refuse à la construction : l'exception remonte au montage et
+ * l'application ne s'affiche pas du tout. Deux jeux voisins ont passé la
+ * journée en écran noir pour un `http://` laissé dans une variable de
+ * déploiement ; la table de Yamstom ne tombera pas par la même porte.
  */
 function channelUrl(base: string, path: string): string {
   const url = new URL(base);
-  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  const pageSecurisee = globalThis.location?.protocol === 'https:';
+  url.protocol = pageSecurisee || url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.pathname = path;
   return url.toString();
 }
