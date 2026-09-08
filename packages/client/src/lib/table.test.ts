@@ -18,6 +18,8 @@ import {
   spinJitter,
   toggleFace,
   tumbleTurns,
+  turnClockPhrase,
+  turnClockReason,
 } from './table.js';
 
 describe('padKeep', () => {
@@ -236,5 +238,33 @@ describe('le cube', () => {
     }
     expect(spinJitter(42)).toBe(spinJitter(42));
     expect(tumbleTurns(42)).toBe(tumbleTurns(42));
+  });
+});
+
+describe('turnClockReason / turnClockPhrase', () => {
+  it('dit « robot » quand le siège actif est un robot ou un remplaçant', () => {
+    expect(turnClockReason({ isBot: true, standIn: false }, false, 45)).toBe('robot');
+    expect(turnClockReason({ isBot: false, standIn: true }, false, 45)).toBe('robot');
+  });
+
+  it('dit « gelee » quand la table attend un humain, même si le siège actif est humain', () => {
+    expect(turnClockReason({ isBot: false, standIn: false }, true, 45)).toBe('gelee');
+  });
+
+  it('un robot actif reste « robot » même si un autre siège est déconnecté', () => {
+    expect(turnClockReason({ isBot: true, standIn: false }, true, 45)).toBe('robot');
+  });
+
+  it('dit « illimitee » seulement quand la table n’a réglé aucune limite', () => {
+    expect(turnClockReason({ isBot: false, standIn: false }, false, 0)).toBe('illimitee');
+  });
+
+  it('ne dit jamais « illimitee » quand une limite existe : repli explicite', () => {
+    expect(turnClockReason({ isBot: false, standIn: false }, false, 45)).toBe('attente');
+  });
+
+  it('une phrase par raison, jamais la même deux fois', () => {
+    const raisons = ['robot', 'gelee', 'illimitee', 'attente'] as const;
+    expect(new Set(raisons.map(turnClockPhrase)).size).toBe(4);
   });
 });

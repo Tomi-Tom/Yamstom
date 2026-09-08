@@ -24,6 +24,7 @@ import type { GameView, RoomView, Sheet, Slot } from '@yamstom/engine';
 import { seatOf, SLOT_COPY } from '../anim/tokens.js';
 import { formatCountdown, URGENT_MS } from '../lib/clock.js';
 import { nameAtSeat, playerAtSeat, shownSheetOf } from '../lib/store.js';
+import { turnClockPhrase, turnClockReason } from '../lib/table.js';
 import { totalsOfSheet } from './ScoreGrid.js';
 
 export interface SeatBarProps {
@@ -47,6 +48,12 @@ export function SeatBar({
   forcedSlot,
 }: SeatBarProps): JSX.Element {
   const urgent = remaining !== null && remaining <= URGENT_MS;
+
+  // Reflète exactement la condition de gel côté serveur (rooms.ts:588) :
+  // un humain manque et n'a pas encore été remplacé par un robot.
+  const frozen = room.players.some(
+    (entry) => entry.disconnectedUntil !== null && !entry.standIn,
+  );
 
   /**
    * La bande suit la main.
@@ -150,16 +157,18 @@ export function SeatBar({
           Tour {game.turn} sur {game.turns}
         </span>
         {/*
-          Deux raisons de n'avoir aucun compte à rebours, et il faut les
+          Trois raisons de n'avoir aucun compte à rebours, et il faut les
           distinguer : un robot qui joue — il n'a pas besoin qu'on le presse —
-          ou une table qui a choisi de ne jamais presser personne. Confondre les
-          deux ferait croire à un joueur sans limite qu'un robot tient sa place.
+          une table gelée qui attend qu'un humain revienne, ou une table qui a
+          choisi de ne jamais presser personne. Confondre « gelée » et
+          « robot » fait croire qu'un remplaçant tient la place alors que la
+          partie attend simplement une reconnexion.
         */}
         {remaining === null && !game.over && (
           <span>
-            {game.options.tempsParTour === 0
-              ? 'sans limite de temps'
-              : 'le robot joue, pas de minuterie'}
+            {turnClockPhrase(
+              turnClockReason(playerAtSeat(room, game.current), frozen, game.options.tempsParTour),
+            )}
           </span>
         )}
         {forcedSlot !== null && (

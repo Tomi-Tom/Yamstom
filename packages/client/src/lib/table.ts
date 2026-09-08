@@ -272,6 +272,43 @@ export function armedPhrase(what: string, coarse: boolean): string {
 }
 
 /* ------------------------------------------------------------------ */
+/* Pourquoi la minuterie ne court pas                                  */
+/* ------------------------------------------------------------------ */
+
+export type TurnClockReason = 'robot' | 'gelee' | 'illimitee' | 'attente';
+
+/**
+ * Trois raisons de n'avoir aucune minuterie, à ne jamais confondre
+ * (audit § C) : un robot n'a pas besoin qu'on le presse ; une table gelée
+ * attend qu'un humain revienne, et ce n'est ni un robot ni une absence de
+ * règle ; une table sans limite ne presse jamais personne, par choix de
+ * l'hôte. `attente` est un repli honnête pour l'état qui ne devrait plus
+ * survenir après la tâche précédente, plutôt qu'un mensonge par défaut.
+ */
+export function turnClockReason(
+  active: { isBot: boolean; standIn: boolean } | undefined,
+  frozen: boolean,
+  tempsParTour: number,
+): TurnClockReason {
+  if (active !== undefined && (active.isBot || active.standIn)) return 'robot';
+  if (frozen) return 'gelee';
+  return tempsParTour === 0 ? 'illimitee' : 'attente';
+}
+
+export function turnClockPhrase(reason: TurnClockReason): string {
+  switch (reason) {
+    case 'robot':
+      return 'le robot joue, pas de minuterie';
+    case 'gelee':
+      return 'table en pause, un·e joueur·se se reconnecte';
+    case 'illimitee':
+      return 'sans limite de temps';
+    case 'attente':
+      return 'la minuterie s’arme…';
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* La marche vers les 63                                               */
 /* ------------------------------------------------------------------ */
 
