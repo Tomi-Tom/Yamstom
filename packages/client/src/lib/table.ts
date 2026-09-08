@@ -14,7 +14,16 @@
  * physique, aucun tirage côté client (R132), et rien à vérifier après coup.
  */
 
-import { DICE_COUNT, UPPER_BONUS_POINTS, type Slot } from '@yamstom/engine';
+import {
+  DICE_COUNT,
+  EXTRA_YAMS_POINTS,
+  isUpperSlot,
+  UPPER_BONUS_POINTS,
+  UPPER_BONUS_THRESHOLD,
+  type RoomOptions,
+  type Sheet,
+  type Slot,
+} from '@yamstom/engine';
 
 /* ------------------------------------------------------------------ */
 /* Le masque de garde                                                  */
@@ -306,6 +315,44 @@ export function turnClockPhrase(reason: TurnClockReason): string {
     case 'attente':
       return 'la minuterie s’arme…';
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Les totaux d'une colonne                                            */
+/* ------------------------------------------------------------------ */
+
+function sumOf(sheet: Sheet, slots: readonly Slot[], upper: boolean): number {
+  return slots
+    .filter((slot) => isUpperSlot(slot) === upper)
+    .reduce((sum, slot) => sum + (sheet[slot] ?? 0), 0);
+}
+
+export interface ColumnTotals {
+  upper: number;
+  bonus: number;
+  lower: number;
+  extra: number;
+  total: number;
+}
+
+/**
+ * Ce qu'une colonne totalise, à partir de ce qui est **affiché**.
+ *
+ * Déplacé de `ScoreGrid.tsx` (audit § A) : c'était le seul calcul de score du
+ * client jamais confronté au moteur. Ce fichier est testé (`table.test.ts`),
+ * `ScoreGrid.tsx` ne l'était pas.
+ */
+export function totalsOfSheet(
+  sheet: Sheet,
+  slots: readonly Slot[],
+  options: RoomOptions,
+  extraYams: number,
+): ColumnTotals {
+  const upper = sumOf(sheet, slots, true);
+  const bonus = options.bonusSuperieur && upper >= UPPER_BONUS_THRESHOLD ? UPPER_BONUS_POINTS : 0;
+  const lower = sumOf(sheet, slots, false);
+  const extra = extraYams * EXTRA_YAMS_POINTS;
+  return { upper, bonus, lower, extra, total: upper + bonus + lower + extra };
 }
 
 /* ------------------------------------------------------------------ */

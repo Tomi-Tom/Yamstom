@@ -21,9 +21,8 @@ import type { GameView, RoomView, Sheet } from '@yamstom/engine';
 import { seatOf, SPRING } from '../anim/tokens.js';
 import { leaveTable, rematch } from '../lib/actions.js';
 import { nameAtSeat, shownSheetOf, upperPace } from '../lib/store.js';
+import { enumerate, totalsOfSheet } from '../lib/table.js';
 import { BackToHub } from './BackToHub.js';
-import { totalsOfSheet } from './ScoreGrid.js';
-import { enumerate } from '../lib/table.js';
 
 export interface GameOverProps {
   game: GameView;

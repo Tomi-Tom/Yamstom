@@ -42,7 +42,7 @@ import { BonusGauge } from '../components/BonusGauge.js';
 import { ThemeToggle } from '../components/ThemeToggle.js';
 import { DiceScene } from '../components/DiceScene.js';
 import { GameOver } from '../components/GameOver.js';
-import { ScoreGrid, totalsOfSheet } from '../components/ScoreGrid.js';
+import { ScoreGrid } from '../components/ScoreGrid.js';
 import { SeatBar } from '../components/SeatBar.js';
 import { leaveTable, score } from '../lib/actions.js';
 import { elapsedRatio, URGENT_MS, useRemaining } from '../lib/clock.js';
@@ -55,7 +55,14 @@ import {
   upperPace,
   useStore,
 } from '../lib/store.js';
-import { armedPhrase, defaultLayout, diceDock, slotPhrase, type GridLayout } from '../lib/table.js';
+import {
+  armedPhrase,
+  defaultLayout,
+  diceDock,
+  slotPhrase,
+  totalsOfSheet,
+  type GridLayout,
+} from '../lib/table.js';
 
 export function Table({ room }: { room: RoomView }): JSX.Element {
   const game = useStore((state) => state.game);

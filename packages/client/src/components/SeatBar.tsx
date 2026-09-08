@@ -24,8 +24,7 @@ import type { GameView, RoomView, Sheet, Slot } from '@yamstom/engine';
 import { seatOf, SLOT_COPY } from '../anim/tokens.js';
 import { formatCountdown, URGENT_MS } from '../lib/clock.js';
 import { nameAtSeat, playerAtSeat, shownSheetOf } from '../lib/store.js';
-import { turnClockPhrase, turnClockReason } from '../lib/table.js';
-import { totalsOfSheet } from './ScoreGrid.js';
+import { totalsOfSheet, turnClockPhrase, turnClockReason } from '../lib/table.js';
 
 export interface SeatBarProps {
   room: RoomView;

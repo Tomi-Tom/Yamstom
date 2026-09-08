@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  applyAction,
+  chooseAction,
+  createGame,
+  DEFAULT_OPTIONS,
+  SLOTS,
+  totalsOf,
+  viewFor,
+} from '@yamstom/engine';
+
+import {
   armedPhrase,
   bonusOutlook,
   cellTone,
@@ -17,6 +27,7 @@ import {
   rollLabel,
   spinJitter,
   toggleFace,
+  totalsOfSheet,
   tumbleTurns,
   turnClockPhrase,
   turnClockReason,
@@ -266,5 +277,22 @@ describe('turnClockReason / turnClockPhrase', () => {
   it('une phrase par raison, jamais la même deux fois', () => {
     const raisons = ['robot', 'gelee', 'illimitee', 'attente'] as const;
     expect(new Set(raisons.map(turnClockPhrase)).size).toBe(4);
+  });
+});
+
+describe('totalsOfSheet', () => {
+  it('rejoint le total que le moteur calcule pour la même grille', () => {
+    const rng = { nextInt: (max: number) => Math.floor(Math.random() * max) };
+    let { state } = createGame({ playerCount: 3, options: DEFAULT_OPTIONS }, rng);
+    while (!state.over) {
+      const view = viewFor(state, state.current);
+      const step = applyAction(state, chooseAction(view), rng, state.current);
+      state = step.state;
+    }
+    const engineTotals = totalsOf(state.players, DEFAULT_OPTIONS);
+    state.players.forEach((player, seat) => {
+      const totals = totalsOfSheet(player.sheet, SLOTS, DEFAULT_OPTIONS, player.extraYams);
+      expect(totals.total).toBe(engineTotals[seat]);
+    });
   });
 });

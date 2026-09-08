@@ -29,15 +29,7 @@
 
 import { useEffect, useRef, useState, type JSX } from 'react';
 
-import {
-  EXTRA_YAMS_POINTS,
-  UPPER_BONUS_POINTS,
-  UPPER_BONUS_THRESHOLD,
-  type GameView,
-  type RoomView,
-  type Sheet,
-  type Slot,
-} from '@yamstom/engine';
+import type { GameView, RoomView, Sheet, Slot } from '@yamstom/engine';
 
 import {
   lowerOf,
@@ -48,45 +40,9 @@ import {
   upperOf,
 } from '../anim/tokens.js';
 import { nameAtSeat, shownSheetOf } from '../lib/store.js';
+import { totalsOfSheet, type ColumnTotals } from '../lib/table.js';
 import { PIN_SHADOW, ScoreCell } from './ScoreCell.js';
 import { SlotTipLayer, useSlotTip } from './SlotTip.js';
-
-/* ------------------------------------------------------------------ */
-/* Sommes affichables                                                  */
-/* ------------------------------------------------------------------ */
-
-function sumOf(sheet: Sheet, slots: readonly Slot[]): number {
-  return slots.reduce((sum, slot) => sum + (sheet[slot] ?? 0), 0);
-}
-
-/**
- * Ce qu'une colonne totalise, à partir de ce qui est **affiché**.
- *
- * Le bonus est recalculé depuis la grille visible plutôt que lu dans
- * `PlayerView` : les deux disent la même chose, mais seul le premier arrive en
- * même temps que le chiffre qui l'a déclenché. Un bonus qui apparaîtrait une
- * demi-seconde avant la case des six ferait douter de l'ordre des choses.
- */
-export interface ColumnTotals {
-  upper: number;
-  bonus: number;
-  lower: number;
-  extra: number;
-  total: number;
-}
-
-export function totalsOfSheet(
-  sheet: Sheet,
-  slots: readonly Slot[],
-  options: GameView['options'],
-  extraYams: number,
-): ColumnTotals {
-  const upper = sumOf(sheet, upperOf(slots));
-  const bonus = options.bonusSuperieur && upper >= UPPER_BONUS_THRESHOLD ? UPPER_BONUS_POINTS : 0;
-  const lower = sumOf(sheet, lowerOf(slots));
-  const extra = extraYams * EXTRA_YAMS_POINTS;
-  return { upper, bonus, lower, extra, total: upper + bonus + lower + extra };
-}
 
 /* ------------------------------------------------------------------ */
 /* Le total qui roule                                                  */
