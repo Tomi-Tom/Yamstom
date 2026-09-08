@@ -668,8 +668,11 @@ export class RoomManager {
     this.timers.clear(`${room.code}:${player.id}:grace`);
     this.sessions.set(socketId, { code: room.code, playerId: player.id });
     this.cancelEmptyTimer(room.code);
-    this.broadcast(room, []);
+    // Armer avant de diffuser : sinon le joueur qui revient reçoit une
+    // échéance à `null` et ne l'apprend qu'à la prochaine action de quelqu'un
+    // d'autre (audit § C, « le robot joue » affiché à tort).
     this.armTurn(room);
+    this.broadcast(room, []);
   }
 
   async disconnect(socketId: string): Promise<void> {

@@ -324,3 +324,28 @@ describe('le temps par tour', () => {
     expect(room?.options.tempsParTour).toBe(45);
   });
 });
+
+describe('la reconnexion', () => {
+  /**
+   * Le trou trouvé par l'audit (§ C) : `reattach()` diffusait l'état avant
+   * d'armer la minuterie. Le joueur qui revient recevait donc des échéances
+   * à `null` et ne les apprenait qu'au prochain coup de quelqu'un d'autre —
+   * mesuré : `chrono = null` après F5, `chrono = 0:40` après un lancer.
+   */
+  it('retrouve sa minuterie dès la reconnexion, pas au coup suivant', async () => {
+    const table = await openTable(); // Alice, siège 0 : toujours la main au premier tour
+    await manager.join('s-bob', '2.2.2.2', table.code, 'Bob', undefined);
+    await manager.setOptions('s-alice', { tempsParTour: 30 });
+    await manager.start('s-alice');
+
+    const before = await manager.peek(table.code);
+    const alice = before?.players.find((player) => player.seat === 0);
+    if (!alice) throw new Error('siège 0 introuvable');
+
+    await manager.disconnect('s-alice');
+    await manager.join('s-alice-2', '1.1.1.1', table.code, 'Alice', alice.token);
+
+    const view = emitter.syncFor('s-alice-2')?.room;
+    expect(view?.deadlines[0]).not.toBeNull();
+  });
+});
