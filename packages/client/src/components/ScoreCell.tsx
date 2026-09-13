@@ -138,13 +138,20 @@ export function ScoreCell({
         {value ?? 0}
       </motion.span>
     ) : tone === 'apercu' ? (
-      <span className="tnum text-[15px] font-semibold" style={{ color: PREVIEW_INK }}>
+      /* L'italique, et la trame sous la case : l'aperçu doit se distinguer de
+         l'écrit **sans la couleur**. En niveaux de gris — ou pour qui distingue
+         mal un gris chaud d'un bleu marine — le chiffre pâle d'un aperçu et un
+         chiffre inscrit se ressemblaient trait pour trait. */
+      <span
+        className="preview-ink tnum text-[15px] font-semibold italic"
+        style={{ color: PREVIEW_INK }}
+      >
         {preview ?? 0}
         <span className="sr-only"> en aperçu</span>
       </span>
     ) : tone === 'barrer' ? (
       <span
-        className="tnum text-[15px] font-semibold"
+        className="preview-ink tnum text-[15px] font-semibold italic"
         style={{
           color: PREVIEW_INK,
           textDecoration: 'line-through',
@@ -160,6 +167,8 @@ export function ScoreCell({
     );
 
   const done = tone === 'ecrite' || tone === 'barree';
+  /** La trame hachurée : le fond dit lui aussi « ceci n'est pas encore écrit ». */
+  const hatched = tone === 'apercu' || tone === 'barrer';
   const base = done ? PAPER_DONE : mine ? PAPER_MINE : PAPER_OTHER;
   const surface = armed
     ? wash('rgb(180 52 42 / 0.14)', base)
@@ -220,12 +229,20 @@ export function ScoreCell({
           // Repère lu par l'annulation au clic : sans lui, le clic de
           // confirmation s'annulerait lui-même avant d'être traité.
           data-armed={armed ? 'true' : undefined}
-          className="grid h-11 w-full min-w-[3.25rem] place-items-center"
+          className={`grid h-11 w-full min-w-[3.25rem] place-items-center${
+            hatched ? ' cell-hatched' : ''
+          }`}
         >
           {content}
         </button>
       ) : (
-        <span className="grid h-11 w-full min-w-[3.25rem] place-items-center">{content}</span>
+        <span
+          className={`grid h-11 w-full min-w-[3.25rem] place-items-center${
+            hatched ? ' cell-hatched' : ''
+          }`}
+        >
+          {content}
+        </span>
       )}
     </td>
   );

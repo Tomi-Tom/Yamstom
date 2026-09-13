@@ -355,6 +355,21 @@ export function ScoreGrid({
                       {column.name}
                     </span>
                     {/*
+                      La grille fantôme se nomme, et une seule fois : sous la
+                      colonne de celui qui a la main. Les chiffres pâles qui la
+                      remplissent n'étaient expliqués nulle part — on les
+                      prenait pour des scores, ou pour un conseil. C'est ni
+                      l'un ni l'autre : c'est ce que cette main-là donnerait.
+                    */}
+                    {column.seat === game.previewSeat && !game.over && (
+                      <span
+                        className="text-center text-[9px] leading-tight"
+                        style={{ color: 'var(--ink-lo)' }}
+                      >
+                        ce que cette main donnerait
+                      </span>
+                    )}
+                    {/*
                       L'avancement de la colonne, en clair. Compter les cases
                       pleines à l'œil sur treize lignes est le genre de calcul
                       qu'on refait dix fois par partie sans jamais en être sûr.

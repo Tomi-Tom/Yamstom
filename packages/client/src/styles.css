@@ -1222,3 +1222,21 @@ button:not(:disabled) {
   font-family: var(--font-carnet);
   font-variation-settings: 'SOFT' 40, 'WONK' 1;
 }
+
+/**
+ * La trame d'un aperçu : une hachure très fine, sous le chiffre pâle.
+ *
+ * L'aperçu se distinguait de l'écrit par sa seule teinte — un gris chaud contre
+ * l'encre du siège. En niveaux de gris, ou pour qui lit mal les nuances, les
+ * deux se confondaient case par case (capture 24 de l'audit). La trame et
+ * l'italique disent la même chose deux fois de plus, sans rien ajouter à la
+ * grille : l'idée, elle, ne bouge pas — un fait vérifiable, jamais un coup
+ * désigné.
+ */
+.cell-hatched {
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-ink-500) 10%, transparent) 0 1px,
+    transparent 1px 6px
+  );
+}
