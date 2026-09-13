@@ -50,7 +50,17 @@ export function Home({ initialCode }: { initialCode: string }) {
   };
 
   return (
-    <div className="desk grid min-h-full place-items-center overflow-auto p-5">
+    /*
+      Le tapis plein cadre, la lampe au-dessus : la feuille est posée sur
+      quelque chose. Le dégradé n'est pas écrit ici — il vit dans `.desk`
+      depuis la tâche 10, et il vaut pour les trois écrans, pas seulement pour
+      celui-ci. Ne change que le fond : la carte garde sa largeur et le
+      formulaire sa disposition, au doigt comme à la souris.
+    */
+    <div
+      data-testid="tapis-accueil"
+      className="desk grid min-h-full place-items-center overflow-auto p-5"
+    >
       <motion.main
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
