@@ -7,6 +7,15 @@
  * serveur qui l'a émis.
  */
 
+/**
+ * L'identifiant du jeu dans le catalogue de la collection (`@tombp/arcade`).
+ *
+ * C'est lui que le lien de retour met dans l'adresse du hub, pour rouvrir le
+ * rack sur cette cartouche et pas sur la première venue. Le pitch, le titre et
+ * la palette de la cartouche vivent dans le catalogue, jamais recopiés ici.
+ */
+export const ARCADE_ID = 'TBP-006';
+
 const NAME_KEY = 'yamstom.name';
 const TOKENS_KEY = 'yamstom.tokens';
 const NUMERALS_KEY = 'yamstom.diceNumerals';

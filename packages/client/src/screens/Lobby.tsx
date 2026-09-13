@@ -10,15 +10,16 @@
  * Yams les coups surprenants sont exactement ce que règlent ces huit cases.
  */
 
+import { LienArcade } from '@tombp/arcade';
 import { motion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 
 import { slotsFor, type PlayerInfo, type RoomOptions, type RoomView } from '@yamstom/engine';
 
 import { OPTION_GROUPS, seatOf, SPRING, TEMPS_CHOICES, type ToggleKey } from '../anim/tokens.js';
-import { BackToHub } from '../components/BackToHub.js';
 import { ThemeToggle } from '../components/ThemeToggle.js';
 import { addBot, leaveTable, removeBot, startGame, updateOptions } from '../lib/actions.js';
+import { ARCADE_ID } from '../lib/identity.js';
 import { invitationLink } from '../lib/router.js';
 import { selectMe, useStore } from '../lib/store.js';
 
@@ -53,18 +54,23 @@ export function Lobby({ room }: { room: RoomView }) {
       >
         {/* --- L'en-tête de la feuille : le code, et comment le partager --- */}
         <header className="sheet flex flex-wrap items-center justify-between gap-4 p-5">
-          <div>
-            <p
-              className="text-[11px] font-bold tracking-[0.14em] uppercase"
-              style={{ color: 'var(--ink-lo)' }}
-            >
-              Code de la table
-            </p>
-            <p className="stamp tnum text-[2.5rem] leading-none font-bold">{room.code}</p>
+          {/* Le retour à l'arcade ouvre l'en-tête, à gauche : c'est sa place
+              dans les onze jeux, et le salon est un écran où l'on peut encore
+              partir sans rien perdre. */}
+          <div className="flex items-center gap-4">
+            <LienArcade id={ARCADE_ID} className="shrink-0" />
+            <div>
+              <p
+                className="text-[11px] font-bold tracking-[0.14em] uppercase"
+                style={{ color: 'var(--ink-lo)' }}
+              >
+                Code de la table
+              </p>
+              <p className="stamp tnum text-[2.5rem] leading-none font-bold">{room.code}</p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <ThemeToggle />
-            <BackToHub />
             <button
               type="button"
               onClick={() => void copyLink()}

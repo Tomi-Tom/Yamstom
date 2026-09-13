@@ -13,6 +13,7 @@
  * Elle ramène la table au salon, où les variantes redeviennent modifiables.
  */
 
+import { LienArcade } from '@tombp/arcade';
 import { motion } from 'motion/react';
 import type { JSX } from 'react';
 
@@ -20,9 +21,9 @@ import type { GameView, RoomView, Sheet } from '@yamstom/engine';
 
 import { seatOf, SPRING } from '../anim/tokens.js';
 import { leaveTable, rematch } from '../lib/actions.js';
+import { ARCADE_ID } from '../lib/identity.js';
 import { nameAtSeat, shownSheetOf, upperPace } from '../lib/store.js';
 import { enumerate, totalsOfSheet } from '../lib/table.js';
-import { BackToHub } from './BackToHub.js';
 
 export interface GameOverProps {
   game: GameView;
@@ -63,13 +64,19 @@ export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JS
       className="card flex flex-col gap-3 p-4"
       style={{ boxShadow: 'inset 0 0 0 2px var(--or), var(--lift-2)' }}
     >
-      <header className="flex flex-col gap-0.5">
-        <span
-          className="text-[11px] font-bold tracking-[0.14em] uppercase"
-          style={{ color: 'var(--or)' }}
-        >
-          Grille pleine · {game.turns} tours
-        </span>
+      <header className="flex flex-col gap-1.5">
+        {/* Le retour à l'arcade en haut à gauche de l'écran de fin, comme dans
+            les dix autres jeux : la partie finie, c'est le moment où l'on
+            cherche la sortie, et il faut la trouver au même endroit partout. */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <LienArcade id={ARCADE_ID} />
+          <span
+            className="text-[11px] font-bold tracking-[0.14em] uppercase"
+            style={{ color: 'var(--or)' }}
+          >
+            Grille pleine · {game.turns} tours
+          </span>
+        </div>
         <h2 className="text-lg leading-tight font-bold">{headline}</h2>
       </header>
 
@@ -119,7 +126,8 @@ export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JS
       )}
 
       {/*
-        Les trois sorties d'une partie finie, au même endroit.
+        Les deux sorties de la table, au même endroit ; la troisième — l'arcade
+        — est en tête de carte.
 
         Le retour à l'arcade flottait au bas de l'écran, à mi-hauteur du dernier
         bord : sur un téléphone il tombait **par-dessus « Revanche »**, et sur un
@@ -148,7 +156,6 @@ export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JS
         >
           Quitter
         </button>
-        <BackToHub />
       </div>
     </motion.section>
   );

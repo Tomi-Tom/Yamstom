@@ -7,6 +7,7 @@
  * ferait apparaître un chiffre dans une case avant que les dés ne se posent.
  */
 
+import { LienArcade } from '@tombp/arcade';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -20,9 +21,8 @@ import {
   seatOf,
   SPRING,
 } from './anim/tokens.js';
-import { BackToHub } from './components/BackToHub.js';
 import { autoFirstRoll, forgetAutoRoll, joinTable } from './lib/actions.js';
-import { loadName, loadToken } from './lib/identity.js';
+import { ARCADE_ID, loadName, loadToken } from './lib/identity.js';
 import { createSyncQueue } from './lib/queue.js';
 import { useRoute } from './lib/router.js';
 import { socket } from './lib/socket.js';
@@ -149,7 +149,7 @@ export function App() {
       {over && (
         <div className="pointer-events-none fixed inset-x-0 bottom-4 z-100 flex justify-center">
           <div className="pointer-events-auto anim-rise">
-            <BackToHub />
+            <LienArcade id={ARCADE_ID} />
           </div>
         </div>
       )}

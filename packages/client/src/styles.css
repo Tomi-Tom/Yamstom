@@ -123,6 +123,17 @@
   --lift-2: 0 1px 0 rgb(255 255 255 / 0.7), 0 2px 8px -2px rgb(60 44 20 / 0.18);
   --lift-3: 0 1px 0 rgb(255 255 255 / 0.8), 0 12px 28px -12px rgb(60 44 20 / 0.4);
   --press: inset 0 2px 4px rgb(60 44 20 / 0.16);
+
+  /*
+   * Le cadre commun de la collection (`@tombp/arcade`) n'écrit aucune couleur :
+   * ses quatre variables prennent celles du carnet, et le thème sombre les suit
+   * sans qu'on les redéfinisse — elles pointent sur des jetons déjà repris.
+   */
+  --arcade-encre: var(--ink-mid);
+  --arcade-fond: color-mix(in srgb, var(--paper-mine) 80%, transparent);
+  --arcade-trait: var(--rule-firm);
+  --arcade-accent: var(--crayon);
+  --arcade-fond-sur-accent: #fdf3ec;
 }
 
 /**

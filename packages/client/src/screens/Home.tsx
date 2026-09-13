@@ -6,17 +6,17 @@
  * c'est là que les autres joueurs peuvent les lire avant que ça commence.
  */
 
+import { LienArcade } from '@tombp/arcade';
 import { motion } from 'motion/react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { DEFAULT_OPTIONS } from '@yamstom/engine';
 
 import { SPRING } from '../anim/tokens.js';
-import { BackToHub } from '../components/BackToHub.js';
 import { Signature } from '../components/Signature.js';
 import { ThemeToggle } from '../components/ThemeToggle.js';
 import { createTable, joinTable } from '../lib/actions.js';
-import { loadName, MAX_NAME_LENGTH } from '../lib/identity.js';
+import { ARCADE_ID, loadName, MAX_NAME_LENGTH } from '../lib/identity.js';
 import { CODE_LENGTH } from '../lib/router.js';
 
 /** Position des points d'une face, en cases d'une grille 3×3 numérotée de 1 à 9. */
@@ -57,16 +57,17 @@ export function Home({ initialCode }: { initialCode: string }) {
         transition={SPRING.panel}
         className="sheet ruled margin-rule relative z-10 w-[min(27rem,100%)] p-7 pl-9"
       >
-        {/* Les cinq dés et les deux commandes vivent sur la même ligne, en flux.
-            Posées en `absolute`, les commandes passaient par-dessus les dés dès
-            que la feuille descendait sous 400 px : sur un téléphone, on tapait
-            « Arcade » à travers un dé. */}
+        {/* Le lien de retour en premier, à gauche — c'est sa place dans toute
+            la collection — puis les cinq dés, et le thème à droite. Tout vit
+            sur la même ligne, en flux : posées en `absolute`, les commandes
+            passaient par-dessus les dés dès que la feuille descendait sous
+            400 px, et l'on tapait « Arcade » à travers un dé. */}
         <div className="flex items-center justify-between gap-3">
-          <Hand />
-          <div className="flex shrink-0 items-center gap-2">
-            <ThemeToggle />
-            <BackToHub />
+          <div className="flex min-w-0 items-center gap-3">
+            <LienArcade id={ARCADE_ID} className="shrink-0" />
+            <Hand />
           </div>
+          <ThemeToggle className="shrink-0" />
         </div>
 
         <h1 className="mt-5 text-[2.9rem] leading-none font-bold tracking-tight">

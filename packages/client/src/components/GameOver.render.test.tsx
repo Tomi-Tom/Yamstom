@@ -62,6 +62,12 @@ describe('<GameOver />', () => {
     expect(screen.getByRole('button', { name: 'Revanche' })).toBeInTheDocument();
     expect(screen.getByText('Alice')).toBeInTheDocument();
     expect(screen.getByText('Bob')).toBeInTheDocument();
+    // Le lien de retour commun : il rouvre le rack du hub sur la cartouche du
+    // jeu, pas sur la première venue. C'est ce `#TBP-006` qui fait la collection.
+    expect(screen.getByRole('link', { name: /arcade/i })).toHaveAttribute(
+      'href',
+      'https://arcade.tombp.fr/#TBP-006',
+    );
   });
 
   it('propose de quitter mais pas de relancer à un invité', () => {
