@@ -1269,3 +1269,38 @@ button:not(:disabled) {
     animation: none;
   }
 }
+
+/**
+ * Geste 6 — le total du vainqueur, souligné deux fois.
+ *
+ * Les deux traits se tirent l'un après l'autre, à la main et donc jamais tout à
+ * fait droits. C'est le seul geste de la fin de partie : le reste — classement,
+ * anecdote, boutons — arrive d'un bloc, et il fallait quelque chose qui se
+ * termine après la lecture plutôt qu'avant.
+ *
+ * Le tracé se découvre en `stroke-dashoffset` plutôt qu'en `pathLength` animé
+ * par Motion : `getTotalLength` n'existe pas partout où ce composant est rendu
+ * — les tests de rendu, notamment — et deux lignes de CSS suffisent.
+ */
+.total-souligne path {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: trait-souligne 220ms ease-out 120ms forwards;
+}
+
+.total-souligne path + path {
+  animation-delay: 400ms;
+}
+
+@keyframes trait-souligne {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .total-souligne path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

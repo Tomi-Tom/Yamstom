@@ -87,6 +87,23 @@ describe('<GameOver />', () => {
     expect(screen.getByTestId('anecdote-partie')).toBeInTheDocument();
   });
 
+  it('le total du vainqueur porte deux traits soulignés', () => {
+    const state = playToEnd(2);
+    const game = viewFor(state, 0);
+    const room = roomFixture(['Alice', 'Bob']);
+    const shownSheets = state.players.map((player) => player.sheet);
+
+    render(<GameOver game={game} room={room} shownSheets={shownSheets} isHost />);
+
+    // Un souligné par vainqueur — la partie peut se partager — et deux traits
+    // par souligné : c'est ainsi qu'on ferme un total sur une feuille.
+    const soulignes = document.querySelectorAll('.total-souligne');
+    expect(soulignes).toHaveLength(game.winners.length);
+    for (const souligne of soulignes) {
+      expect(souligne.querySelectorAll('path')).toHaveLength(2);
+    }
+  });
+
   it('propose de quitter mais pas de relancer à un invité', () => {
     const state = playToEnd(2);
     const game = viewFor(state, 0);

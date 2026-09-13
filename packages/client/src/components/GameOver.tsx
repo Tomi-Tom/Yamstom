@@ -131,8 +131,36 @@ export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JS
                 {entry.totals.extra > 0 ? ` · yams +${entry.totals.extra}` : ''}
               </span>
             </span>
-            <span className="tnum text-base font-bold" style={{ color: entry.identity.shade }}>
-              {entry.totals.total}
+            <span className="flex flex-col items-end">
+              <span className="tnum text-base font-bold" style={{ color: entry.identity.shade }}>
+                {entry.totals.total}
+              </span>
+              {/* Le total du vainqueur se ferme comme sur une feuille : deux
+                  traits, tirés l'un après l'autre, jamais tout à fait droits. */}
+              {entry.won && (
+                <svg
+                  className="total-souligne"
+                  viewBox="0 0 60 8"
+                  width="44"
+                  height="6"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M1 2 C 20 0.5, 40 3, 59 1.5"
+                    fill="none"
+                    stroke="var(--or-lampe)"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M1 6 C 20 4.5, 40 7, 59 5.5"
+                    fill="none"
+                    stroke="var(--or-lampe)"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              )}
             </span>
           </li>
         ))}
