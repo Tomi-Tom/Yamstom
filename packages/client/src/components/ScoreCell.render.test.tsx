@@ -36,13 +36,24 @@ describe('<ScoreCell /> — l’encre', () => {
   it('l’écriture porte une classe d’encre qui coule, avec une clé fraîche', () => {
     renderCell({ value: 24, preview: undefined, writable: false, inkKey: 7 });
 
-    expect(screen.getByText('24')).toHaveClass('ink-write');
+    // La classe est sur l'enveloppe : le tracé de rature, quand il y en a un,
+    // doit se découvrir avec le chiffre et non après lui.
+    expect(screen.getByText('24').closest('.ink-write')).not.toBeNull();
   });
 
   it('ne rejoue rien pour une case déjà remplie au chargement', () => {
     renderCell({ value: 24, preview: undefined, writable: false, inkKey: null });
 
-    expect(screen.getByText('24')).not.toHaveClass('ink-write');
+    expect(screen.getByText('24').closest('.ink-write')).toBeNull();
+  });
+});
+
+describe('<ScoreCell /> — la rature', () => {
+  it('une case barrée porte un tracé de rature, pas un text-decoration', () => {
+    renderCell({ slot: 'yams', value: 0, preview: undefined, writable: false, inkKey: 9 });
+
+    expect(document.querySelector('.rature-svg')).toBeInTheDocument();
+    expect(screen.getByText('0')).not.toHaveStyle({ textDecoration: 'line-through' });
   });
 });
 

@@ -131,14 +131,36 @@ export function ScoreCell({
       */
       <span
         key={inkKey ?? 'pose'}
-        className={`tnum text-[15px] font-bold${inkKey === null ? '' : ' ink-write'}`}
-        style={{
-          color: tone === 'barree' ? 'var(--crayon)' : identity.shade,
-          textDecoration: tone === 'barree' ? 'line-through' : undefined,
-          textDecorationThickness: tone === 'barree' ? '2px' : undefined,
-        }}
+        className={`relative inline-block${inkKey === null ? '' : ' ink-write'}`}
       >
-        {value ?? 0}
+        <span
+          className="tnum text-[15px] font-bold"
+          style={{ color: tone === 'barree' ? 'var(--crayon)' : identity.shade }}
+        >
+          {value ?? 0}
+        </span>
+        {/*
+          La rature est un trait de crayon, pas une bordure CSS. `line-through`
+          donne un segment droit, épais et parfaitement centré, qui a l'air d'un
+          barème imprimé — alors que barrer une case est un geste de dépit qu'on
+          fait à la main, en dépassant des deux côtés.
+        */}
+        {tone === 'barree' && (
+          <svg
+            className="rature-svg pointer-events-none absolute top-1/2 -inset-x-[3px] h-3 w-[calc(100%+6px)] -translate-y-1/2"
+            viewBox="0 0 100 12"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M1 8 C 30 3, 70 11, 99 5"
+              fill="none"
+              stroke="var(--crayon)"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+          </svg>
+        )}
       </span>
     ) : tone === 'apercu' ? (
       /* L'italique, et la trame sous la case : l'aperçu doit se distinguer de
