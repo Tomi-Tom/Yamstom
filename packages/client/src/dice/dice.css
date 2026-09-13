@@ -594,3 +594,43 @@
     animation: none;
   }
 }
+
+/**
+ * Geste 3 — le dé gardé change de plan.
+ *
+ * L'audit proposait « une ligne en réserve au bord du tapis ». `Die.tsx` interdit
+ * de réordonner les cinq positions (R23) : un dé qui change de place oblige à
+ * revérifier sa valeur, ce qui est exactement ce qu'on évite en le gardant. Il se
+ * soulève donc **sur place** — six pixels, une ombre plus longue — et le
+ * regroupement se lit à la hauteur plutôt qu'à l'ordre.
+ *
+ * La transformation vit sur le bouton, jamais sur le cube : celui-ci porte sa
+ * rotation et sa culbute, et deux transformations sur le même élément se
+ * chassent l'une l'autre.
+ */
+.die-btn.is-reserved {
+  transform: translateY(-6px);
+  transition: transform 160ms ease-out;
+}
+
+/*
+ * L'empreinte et l'ombre, elles, restent sur le papier : elles sont la marque
+ * du dé, pas le dé. Sans ce contre-déplacement, le creux du papier montait avec
+ * le cube et la feuille paraissait se soulever avec lui.
+ */
+.die-btn.is-reserved .die-slot {
+  transform: translateY(6px);
+}
+
+.die-btn.is-reserved .die-shadow {
+  transform: translate(-50%, 6px) scaleX(1.06);
+  opacity: 0.7;
+  transition: transform 160ms ease-out, opacity 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .die-btn.is-reserved,
+  .die-btn.is-reserved .die-shadow {
+    transition: none;
+  }
+}

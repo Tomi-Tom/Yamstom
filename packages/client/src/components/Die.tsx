@@ -191,7 +191,9 @@ function DieBase({
       aria-label={label}
       disabled={!interactive}
       onClick={() => onToggle(index)}
-      className="die-btn"
+      // Gardé, le dé se soulève sur place — il ne quitte ni son index ni son
+      // rang dans le document (R23 : les positions ne bougent jamais).
+      className={`die-btn${kept ? ' is-reserved' : ''}`}
       style={{ '--keep-ink': keepInk } as StyleWithVars}
     >
       <span className="die-slot" aria-hidden="true" />
