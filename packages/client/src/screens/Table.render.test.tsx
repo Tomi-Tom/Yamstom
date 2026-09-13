@@ -1,0 +1,75 @@
+/* @vitest-environment jsdom */
+import { render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  createGame,
+  DEFAULT_OPTIONS,
+  viewFor,
+  type GameState,
+  type RoomView,
+} from '@yamstom/engine';
+
+import { useStore } from '../lib/store.js';
+import { Table } from './Table.js';
+
+const rng = { nextInt: (max: number) => Math.floor(max / 2) };
+
+function roomFixture(count: number): RoomView {
+  return {
+    code: 'TEST',
+    status: 'playing',
+    options: DEFAULT_OPTIONS,
+    hostId: 'p0',
+    minPlayers: 2,
+    maxPlayers: 6,
+    players: Array.from({ length: count }, (_, seat) => ({
+      id: `p${String(seat)}`,
+      name: `J${String(seat)}`,
+      seat,
+      connected: true,
+      isHost: seat === 0,
+      isBot: false,
+      standIn: false,
+      disconnectedUntil: null,
+    })),
+    reconnectGraceMs: 60_000,
+    deadlines: Array.from({ length: count }, () => null),
+    deadlineDurationMs: null,
+  };
+}
+
+/** Une partie fraîche, vue par le joueur du siège 0, posée dans le magasin. */
+function seed(count: number): { room: RoomView; state: GameState } {
+  const { state } = createGame({ playerCount: count, options: DEFAULT_OPTIONS }, rng);
+  useStore.setState({
+    playerId: 'p0',
+    game: viewFor(state, 0),
+    shownSheets: state.players.map((player) => ({ ...player.sheet })),
+    shownDice: [...state.dice],
+    shownKept: state.dice.map(() => false),
+    beat: null,
+    syncing: false,
+    clockOffset: 0,
+  });
+  return { room: roomFixture(count), state };
+}
+
+describe('<Table /> — le bureau', () => {
+  beforeEach(() => {
+    useStore.getState().reset();
+    // jsdom n'implémente pas `scrollIntoView` : la barre des sièges s'en sert
+    // pour ramener le siège actif dans le champ. Ce n'est pas ce qu'on mesure.
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  // jsdom rend dans une fenêtre de 1024×768 : c'est exactement le format
+  // « bureau » du calcul d'amarrage, celui que l'audit a capturé (capture 42).
+  it('la colonne des dés ne laisse pas de vide sous elle en bureau', () => {
+    const { room } = seed(2);
+    render(<Table room={room} />);
+
+    const colonne = screen.getByTestId('colonne-des');
+    expect(colonne.className).toMatch(/justify-end/);
+  });
+});

@@ -424,10 +424,18 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
               compte : sur une fenêtre de bureau très basse, le bouton de lancer
               doit rester atteignable sans que la grille cède sa place. */}
           <div
+            data-testid="colonne-des"
             className={
               docked
                 ? sideBySide
-                  ? `order-2 flex ${roomy ? 'w-[28rem]' : 'w-[21rem]'} shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain`
+                  ? /* `justify-end` : la colonne fait déjà toute la hauteur — elle
+                       s'étire avec sa rangée — mais son contenu s'arrêtait en haut
+                       et laissait sous la jauge une bande de tapis de deux cent
+                       soixante pixels (capture 42 de l'audit), pendant que la
+                       grille, elle, était coupée. Les dés descendent au bas de la
+                       colonne, là où la main les prend, et le vide remonte sous la
+                       lampe où il se lit comme de l'air. */
+                    `order-2 flex ${roomy ? 'w-[28rem]' : 'w-[21rem]'} shrink-0 flex-col justify-end gap-3 overflow-y-auto overscroll-contain`
                   : 'order-2 shrink-0'
                 : 'flex flex-col gap-3'
             }
