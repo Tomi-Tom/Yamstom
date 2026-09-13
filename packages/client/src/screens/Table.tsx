@@ -464,7 +464,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
             )}
 
             {(!docked || roomy) && !game.options.ordreLibre && !game.over && (
-              <p className="text-[11px]" style={{ color: 'var(--ink-lo)' }}>
+              <p className="text-[11px]" style={{ color: 'var(--ink-sur-tapis)' }}>
                 Inscription dans l’ordre : à chaque tour, une seule case est ouverte, et
                 il faut la remplir même à zéro.
               </p>

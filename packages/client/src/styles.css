@@ -64,9 +64,19 @@
   --rule-strong: rgb(36 31 25 / 0.5);
 
   --bille: #24406f;
-  --crayon: #b4342a;
+  /* Le crayon rouge de la direction : un ton plus chaud que l'ancien carmin. */
+  --crayon: #c8452f;
   --feutre: #2f6b4f;
+  /*
+   * L'or, en deux temps. `--or` est de l'encre : il s'écrit sur le papier, donc
+   * il doit s'y lire (« Grille pleine · 13 tours », le YAMS, la jauge de bonus).
+   * `--or-lampe` est la lumière : il ne porte jamais de texte, seulement des
+   * halos, des dégradés et des traits. Le plan ne demandait qu'une variable à
+   * #e8b23c ; à cette clarté, un texte sur papier crème tombe à 1,8:1. Les deux
+   * usages sont séparés plutôt qu'arbitrés au détriment de la lisibilité.
+   */
   --or: #a9812f;
+  --or-lampe: #e8b23c;
 
   /*
    * Les six feutres, et pour chacun ses trois déclinaisons.
@@ -119,8 +129,16 @@
   --paper-other: #fdfaf3;
   /* Une case déjà jouée : le papier a bu l'encre. */
   --paper-done: #f2e9d6;
-  --paper-desk: var(--color-paper-200);
-  --grain: 0.4;
+  /*
+   * Le sous-main devient le tapis : un feutre vert sous la suspension, et non
+   * l'aplat beige qui doublait le papier sans rien ajouter (audit § D — « le
+   * tapis et le carnet, sous la suspension »). La feuille se détache enfin de
+   * ce sur quoi elle est posée.
+   */
+  --paper-desk: #1f4636;
+  /* L'encre du peu de texte qui se pose *sur* le tapis, hors de toute feuille. */
+  --ink-sur-tapis: #e0d5bc;
+  --grain: 0.3;
 
   --lift-1: 0 1px 2px rgb(60 44 20 / 0.1);
   --lift-2: 0 1px 0 rgb(255 255 255 / 0.7), 0 2px 8px -2px rgb(60 44 20 / 0.18);
@@ -140,91 +158,80 @@
 }
 
 /**
- * Le thème sombre : le même carnet, le soir, sous une lampe.
+ * Le thème sombre : le carnet de nuit, pas une inversion.
  *
- * Ce n'est pas une inversion mécanique des couleurs. Un carnet éteint n'est pas
- * un carnet blanc dont on a baissé la luminosité : c'est du papier qui a viré
- * au brun sombre, de l'encre devenue craie, et une réglure qui se lit en clair
- * sur foncé. Les six feutres sont éclaircis d'autant, faute de quoi le bleu
- * marine du premier siège disparaîtrait dans le fond.
+ * La version précédente retournait tout — papier brun noir, encre devenue
+ * craie — et l'audit le lui reproche mot pour mot : « le papier devient noir ».
+ * Un carnet, le soir, ne devient pas noir. C'est la **pièce** qui s'éteint : le
+ * tapis passe dans l'ombre, et la feuille, éclairée de plus bas, vire au bistre.
+ * L'encre reste de l'encre, sombre sur clair, et la réglure se relit comme le
+ * jour. Ce qui change du thème clair tient en trois choses : le tapis est
+ * presque noir, le papier est bistre au lieu d'être crème, et la lampe est plus
+ * jaune.
  *
- * Deux réglages tiennent l'ensemble. Les ombres deviennent noires au lieu de
- * brunes, sinon elles se voient comme des taches. Et le grain du sous-main est
- * divisé par trois : sur un fond sombre, le bruit qui donnait de la matière au
- * papier se met à grésiller.
+ * Conséquence directe : les six feutres, l'encre et les filets **reprennent
+ * leurs valeurs du thème clair** — ils s'écrivent de nouveau sur du papier
+ * clair. Seuls le papier, le tapis et les deux couleurs chaudes bougent.
  */
 :root[data-theme='dark'] {
-  color-scheme: dark;
+  /* `light` et non `dark` : la surface qui porte le texte est claire. Déclarer
+     `dark` ferait repeindre en sombre les champs natifs posés sur la feuille. */
+  color-scheme: light;
 
-  --color-paper-50: #262019;
-  --color-paper-100: #201b15;
-  --color-paper-200: #161310;
-  --color-paper-300: #322a21;
-  --color-paper-400: #4d4234;
-  --color-paper-500: #6b5c48;
+  /* L'échelle du papier, virée au bistre : de la marge éclairée au carton. */
+  --color-paper-50: #ead9b6;
+  --color-paper-100: #dfcca3;
+  --color-paper-200: #d3bd90;
+  --color-paper-300: #bda679;
+  --color-paper-400: #a0895e;
+  --color-paper-500: #7c6945;
 
-  --ink-hi: #f2ece0;
-  --ink-mid: #cfc4b2;
-  --ink-lo: #a2947e;
+  --ink-hi: #241f19;
+  --ink-mid: #564d40;
+  --ink-lo: #6f6455;
 
-  --rule: rgb(242 236 224 / 0.16);
-  --rule-firm: rgb(242 236 224 / 0.3);
-  --rule-strong: rgb(242 236 224 / 0.55);
+  --rule: rgb(36 31 25 / 0.15);
+  --rule-firm: rgb(36 31 25 / 0.3);
+  --rule-strong: rgb(36 31 25 / 0.55);
 
-  --bille: #8fb3ee;
-  --crayon: #ff8a7a;
-  --feutre: #6fd6a4;
-  --or: #e5bb62;
+  --bille: #24406f;
+  /* Un cran plus sombre qu'en clair : le bistre est moins lumineux que le crème,
+     et le rouge de la direction y perdait un demi-point de contraste. */
+  --crayon: #b03a25;
+  --feutre: #2a6249;
+  --or: #8a6620;
+  --or-lampe: #f0c66a;
 
   /*
-   * Les six feutres, remontés en clarté pour tenir sur le fond brun sombre.
-   *
-   * Le rapport s'inverse : `shade` devient **plus clair** que la teinte pleine,
-   * puisqu'il sert au texte posé sur un fond sombre, et `ink` devient sombre,
-   * puisqu'il s'écrit sur une pastille désormais claire. Garder les valeurs du
-   * thème clair rendait les noms des joueurs illisibles — bleu marine sur brun
-   * noir — ce qui est exactement ce qu'une identité de siège doit empêcher.
+   * Les six feutres gardent les valeurs du thème clair : ils écrivent sur du
+   * papier, et le papier est resté clair. Seules leurs nuances `wash`, qui
+   * teintent une zone du bistre, sont très légèrement renforcées — un lavis à
+   * 9 % disparaît sur un fond plus chargé que le crème.
    */
-  --seat-0: #7fa6e8;
-  --seat-0-shade: #a9c6f5;
-  --seat-0-wash: rgb(127 166 232 / 0.14);
-  --seat-0-ink: #10203a;
+  --seat-0-wash: rgb(47 74 122 / 0.13);
+  --seat-1-wash: rgb(180 52 42 / 0.13);
+  --seat-2-wash: rgb(47 107 79 / 0.13);
+  --seat-3-wash: rgb(169 119 42 / 0.14);
+  --seat-4-wash: rgb(108 63 110 / 0.13);
+  --seat-5-wash: rgb(65 86 95 / 0.14);
 
-  --seat-1: #f0776a;
-  --seat-1-shade: #ff9f94;
-  --seat-1-wash: rgb(240 119 106 / 0.14);
-  --seat-1-ink: #38100c;
+  /* Le papier bistre, et le tapis passé dans l'ombre. */
+  --paper-mine: #e4d3ae;
+  --paper-other: #d9c69c;
+  --paper-done: #cbb68b;
+  --paper-desk: #0f1a15;
+  --ink-sur-tapis: #bcb096;
+  --grain: 0.3;
 
-  --seat-2: #62c795;
-  --seat-2-shade: #8fdcb5;
-  --seat-2-wash: rgb(98 199 149 / 0.14);
-  --seat-2-ink: #0d2b1e;
-
-  --seat-3: #e0ab52;
-  --seat-3-shade: #f0c67e;
-  --seat-3-wash: rgb(224 171 82 / 0.14);
-  --seat-3-ink: #33230a;
-
-  --seat-4: #c08cc2;
-  --seat-4-shade: #d7addb;
-  --seat-4-wash: rgb(192 140 194 / 0.14);
-  --seat-4-ink: #2a1430;
-
-  --seat-5: #8fa8b4;
-  --seat-5-shade: #b3c6d0;
-  --seat-5-wash: rgb(143 168 180 / 0.14);
-  --seat-5-ink: #16232a;
-
-  --paper-mine: #2b241c;
-  --paper-other: #221d17;
-  --paper-done: #3a3227;
-  --paper-desk: #161310;
-  --grain: 0.14;
-
-  --lift-1: 0 1px 2px rgb(0 0 0 / 0.5);
-  --lift-2: 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 10px -2px rgb(0 0 0 / 0.6);
-  --lift-3: 0 1px 0 rgb(255 255 255 / 0.06), 0 14px 32px -12px rgb(0 0 0 / 0.75);
-  --press: inset 0 2px 5px rgb(0 0 0 / 0.5);
+  /*
+   * Les ombres restent chaudes — c'est une feuille sur un tapis, pas une carte
+   * en lévitation — mais elles portent plus loin : la feuille est le seul objet
+   * éclairé de l'écran, et c'est son ombre qui le dit.
+   */
+  --lift-1: 0 1px 2px rgb(0 0 0 / 0.3);
+  --lift-2: 0 1px 0 rgb(255 255 255 / 0.35), 0 2px 10px -2px rgb(0 0 0 / 0.45);
+  --lift-3: 0 1px 0 rgb(255 255 255 / 0.4), 0 16px 34px -14px rgb(0 0 0 / 0.7);
+  --press: inset 0 2px 4px rgb(60 44 20 / 0.18);
 }
 
 * {
@@ -311,9 +318,19 @@ textarea {
  */
 .desk {
   position: relative;
+  /* La suspension d'abord — une flaque de lumière chaude en haut, au centre —
+     puis le feutre, qui s'assombrit vers le bas du champ. */
   background:
-    radial-gradient(120% 80% at 50% 0%, rgb(255 255 255 / 0.5) 0%, transparent 60%),
-    linear-gradient(180deg, var(--color-paper-200) 0%, var(--color-paper-300) 100%);
+    radial-gradient(
+      120% 80% at 50% 0%,
+      color-mix(in srgb, var(--or-lampe) 18%, transparent) 0%,
+      transparent 62%
+    ),
+    linear-gradient(
+      180deg,
+      var(--paper-desk) 0%,
+      color-mix(in srgb, var(--paper-desk) 72%, #000) 100%
+    );
 }
 
 /**
@@ -356,7 +373,12 @@ textarea {
   inset: 0;
   pointer-events: none;
   opacity: var(--grain);
-  mix-blend-mode: multiply;
+  /*
+   * `overlay` et non `multiply` : le tapis est sombre dans les deux thèmes
+   * désormais, et un bruit multiplié sur du vert foncé disparaît purement et
+   * simplement — l'aplat redevient mort.
+   */
+  mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.28'/%3E%3C/svg%3E");
 }
 
@@ -1151,26 +1173,10 @@ button:not(:disabled) {
 /* ======================================================================
    Ce que le thème sombre doit reprendre à la main
    ----------------------------------------------------------------------
-   Presque tout suit les variables. Restent trois endroits où une valeur
-   claire était écrite en dur parce qu'elle n'avait qu'un usage.
+   Presque tout suit les variables, et depuis que le carnet de nuit garde du
+   papier clair, presque plus rien n'a besoin d'être repris : le tampon bleu et
+   le grain du tapis se règlent de nouveau tout seuls. Reste ceci.
    ====================================================================== */
-
-/* Le tampon du code : l'encre bleue ne tient pas sur du brun noir. */
-:root[data-theme='dark'] .stamp {
-  color: var(--bille);
-  text-shadow: 0 0 8px rgb(143 179 238 / 0.25);
-}
-
-/**
- * Le grain du sous-main change de mode.
- *
- * En `multiply` sur un fond sombre, le bruit disparaît complètement — la
- * texture du papier s'évanouit et le fond devient un aplat mort. En `overlay`,
- * il éclaircit très légèrement et la matière revient.
- */
-:root[data-theme='dark'] .desk::before {
-  mix-blend-mode: overlay;
-}
 
 /**
  * Les dés gardent leur ivoire dans les deux thèmes.

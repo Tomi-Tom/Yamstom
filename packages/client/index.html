@@ -3,9 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <!-- La barre du navigateur prolonge le papier, pas une autre couleur. -->
-    <meta name="theme-color" content="#efe6d3" />
-    <meta name="color-scheme" content="light" />
+    <!--
+      La barre du navigateur prolonge le tapis. La valeur est posée ici pour le
+      premier rendu, puis `applyTheme()` la met à jour à chaque bascule : en dur,
+      elle restait crème pendant que l'écran passait au vert sombre.
+    -->
+    <meta name="theme-color" content="#1f4636" />
     <title>Yamstom — le Yams en ligne</title>
     <meta
       name="description"

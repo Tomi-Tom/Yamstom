@@ -151,7 +151,12 @@ export function SeatBar({
         })}
       </ul>
 
-      <p className="flex flex-wrap items-baseline gap-x-2 text-[11px]" style={{ color: 'var(--ink-lo)' }}>
+      {/* Cette ligne est posée à même le tapis, hors de toute feuille : son
+          encre est celle du tapis, pas celle du papier. */}
+      <p
+        className="flex flex-wrap items-baseline gap-x-2 text-[11px]"
+        style={{ color: 'var(--ink-sur-tapis)' }}
+      >
         <span className="tnum font-bold">
           Tour {game.turn} sur {game.turns}
         </span>
@@ -171,7 +176,7 @@ export function SeatBar({
           </span>
         )}
         {forcedSlot !== null && (
-          <span className="font-bold" style={{ color: 'var(--crayon)' }}>
+          <span className="font-bold" style={{ color: 'var(--or-lampe)' }}>
             Sans réponse, le tour sera inscrit d’office en {SLOT_COPY[forcedSlot].label.toLowerCase()}.
           </span>
         )}

@@ -128,8 +128,14 @@ export function themeIsAutomatic(): boolean {
   return stored !== 'light' && stored !== 'dark';
 }
 
+/** Le tapis, dans les deux thèmes : c'est lui que la barre du navigateur prolonge. */
+const THEME_COLOR: Record<Theme, string> = { light: '#1f4636', dark: '#0f1a15' };
+
 /** Applique le thème au document. C'est le seul endroit qui touche au DOM. */
 export function applyTheme(theme: Theme): void {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.theme = theme;
+  // L'audit relevait le mensonge : `theme-color` restait crème en thème sombre,
+  // et la barre du navigateur annonçait une page qui n'existait plus.
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[theme]);
 }
