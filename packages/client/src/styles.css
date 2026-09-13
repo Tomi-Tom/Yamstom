@@ -1304,3 +1304,60 @@ button:not(:disabled) {
     stroke-dashoffset: 0;
   }
 }
+
+/**
+ * Geste 8 — le Yams.
+ *
+ * Cinq faces identiques, une fois par partie si tout va bien : c'est le seul
+ * évènement qui a le droit de prendre l'écran, et le seul coup porté à la page
+ * entière. Cent quatre-vingts millisecondes, deux allers-retours de quatre
+ * pixels — la table qu'on tape du plat de la main.
+ *
+ * La ligne « Yams » s'allume en même temps, en or : le chiffre est inscrit là,
+ * et la secousse seule ne dirait pas où regarder.
+ */
+.yams-shake {
+  animation: yams-shake 180ms ease-in-out;
+}
+
+@keyframes yams-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+
+/*
+ * `!important`, à contrecœur et pour une raison précise : l'en-tête de ligne
+ * porte sa couleur et son papier en style en ligne, et rien d'autre ne peut les
+ * reprendre. C'est le seul endroit de la feuille qui en use, et il dure neuf
+ * dixièmes de seconde une fois par partie.
+ */
+.row-celebre {
+  color: var(--or) !important;
+  background: color-mix(in srgb, var(--or-lampe) 22%, var(--paper-other)) !important;
+  animation: ligne-celebre 900ms ease-out;
+}
+
+@keyframes ligne-celebre {
+  0%,
+  100% {
+    box-shadow: none;
+  }
+  40% {
+    box-shadow: inset 0 0 0 2px var(--or-lampe);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yams-shake,
+  .row-celebre {
+    animation: none;
+  }
+}

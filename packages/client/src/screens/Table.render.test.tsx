@@ -82,4 +82,17 @@ describe('<Table /> — le bureau', () => {
     expect(screen.queryByText('À vous de jouer')).not.toBeInTheDocument();
     expect(document.querySelector('.seat-halo')).toBeInTheDocument();
   });
+
+  it('un Yams secoue la scène', () => {
+    const { room } = seed(2);
+    useStore.setState({
+      beat: {
+        id: 1,
+        event: { type: 'slot-scored', seat: 0, slot: 'yams', points: 50, dice: [5, 5, 5, 5, 5] },
+      },
+    });
+    render(<Table room={room} />);
+
+    expect(document.querySelector('.yams-shake')).toBeInTheDocument();
+  });
 });

@@ -98,6 +98,8 @@ export interface ScoreGridProps {
   frozen: boolean;
   /** La case que la file vient d'écrire, pour l'animation d'encre. */
   inked: { seat: number; slot: Slot; id: number } | null;
+  /** La ligne à faire briller pendant qu'un évènement est fêté. `null` le reste du temps. */
+  celebratingSlot: Slot | null;
   /** Épingler ma colonne au bord droit : seulement quand le tableau peut défiler. */
   pinMine: boolean;
   /**
@@ -139,6 +141,7 @@ export function ScoreGrid({
   armed,
   frozen,
   inked,
+  celebratingSlot,
   pinMine,
   docked,
   onActivate,
@@ -165,11 +168,14 @@ export function ScoreGrid({
 
   const renderRow = (slot: Slot) => {
     const copy = SLOT_COPY[slot];
+    const celebrated = celebratingSlot === slot;
     return (
       <tr key={slot} className="row-slot">
         <th
           scope="row"
-          className={`${NAME_COL} border-b py-0 pr-2 pl-3 text-left text-[13px] font-semibold whitespace-nowrap`}
+          className={`${NAME_COL} border-b py-0 pr-2 pl-3 text-left text-[13px] font-semibold whitespace-nowrap${
+            celebrated ? ' row-celebre' : ''
+          }`}
           style={{
             borderColor: 'var(--rule)',
             background: 'var(--paper-other)',

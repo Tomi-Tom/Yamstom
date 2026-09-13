@@ -293,7 +293,14 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
   ).map((option) => (game.options[option.id] ? option.label : `sans ${option.label.toLowerCase()}`));
 
   return (
-    <div className={`desk ${docked ? 'desk--docked' : 'min-h-full overflow-auto p-3'}`}>
+    /* `yams-shake` : le seul coup porté à l'écran entier de toute la partie.
+       Cent quatre-vingts millisecondes, deux allers-retours de quatre pixels —
+       la table qu'on tape du plat de la main quand les cinq faces tombent. */
+    <div
+      className={`desk ${docked ? 'desk--docked' : 'min-h-full overflow-auto p-3'}${
+        flash === null ? '' : ' yams-shake'
+      }`}
+    >
       <main
         className={`relative z-10 mx-auto flex w-[min(76rem,100%)] flex-col gap-3 ${
           docked ? 'h-full min-h-0' : ''
@@ -470,6 +477,8 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
                 armed={armed}
                 frozen={syncing}
                 inked={inked}
+                // La ligne « Yams » s'allume pendant que l'écran encaisse le coup.
+                celebratingSlot={flash === null ? null : 'yams'}
                 pinMine={layout === 'complet' && game.players.length > 2}
                 docked={docked}
                 onActivate={onActivate}
