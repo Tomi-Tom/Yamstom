@@ -21,12 +21,11 @@
  * casse le rythme, et se clique de toute façon sans être lue.
  */
 
-import { motion } from 'motion/react';
 import type { JSX } from 'react';
 
 import type { Slot } from '@yamstom/engine';
 
-import { SPRING, type SeatIdentity } from '../anim/tokens.js';
+import type { SeatIdentity } from '../anim/tokens.js';
 import { cellTone, slotPhrase } from '../lib/table.js';
 
 /**
@@ -123,12 +122,16 @@ export function ScoreCell({
 
   const body =
     tone === 'ecrite' || tone === 'barree' ? (
-      <motion.span
+      /*
+        Le chiffre s'écrit de gauche à droite, comme un stylo le pose — et non
+        en surgissant à l'échelle, ce qui est le geste d'une notification, pas
+        celui d'une main. La clé fraîche relance le tracé ; sans elle — une case
+        déjà remplie au chargement de la page — rien ne rejoue, parce que
+        personne ne vient de l'écrire.
+      */
+      <span
         key={inkKey ?? 'pose'}
-        initial={inkKey === null ? false : { scale: 0.7, opacity: 0, rotate: -7 }}
-        animate={{ scale: 1, opacity: 1, rotate: 0 }}
-        transition={SPRING.ink}
-        className="tnum text-[15px] font-bold"
+        className={`tnum text-[15px] font-bold${inkKey === null ? '' : ' ink-write'}`}
         style={{
           color: tone === 'barree' ? 'var(--crayon)' : identity.shade,
           textDecoration: tone === 'barree' ? 'line-through' : undefined,
@@ -136,7 +139,7 @@ export function ScoreCell({
         }}
       >
         {value ?? 0}
-      </motion.span>
+      </span>
     ) : tone === 'apercu' ? (
       /* L'italique, et la trame sous la case : l'aperçu doit se distinguer de
          l'écrit **sans la couleur**. En niveaux de gris — ou pour qui distingue

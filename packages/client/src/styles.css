@@ -1240,3 +1240,32 @@ button:not(:disabled) {
     transparent 1px 6px
   );
 }
+
+/**
+ * Geste 4 — l'encre coule.
+ *
+ * Le chiffre inscrit surgissait à l'échelle, en tournant d'un quart de degré :
+ * le geste d'une notification, pas celui d'une main qui écrit. Il se découvre
+ * maintenant de gauche à droite, en deux cent soixante millisecondes — le temps
+ * qu'un stylo met à poser deux caractères.
+ *
+ * `clip-path` et non une largeur : la case ne bouge pas, et le voisin non plus.
+ */
+.ink-write {
+  animation: ink-flow 260ms ease-out both;
+}
+
+@keyframes ink-flow {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ink-write {
+    animation: none;
+  }
+}

@@ -32,6 +32,20 @@ function renderCell(props: Partial<ScoreCellProps> = {}) {
   );
 }
 
+describe('<ScoreCell /> — l’encre', () => {
+  it('l’écriture porte une classe d’encre qui coule, avec une clé fraîche', () => {
+    renderCell({ value: 24, preview: undefined, writable: false, inkKey: 7 });
+
+    expect(screen.getByText('24')).toHaveClass('ink-write');
+  });
+
+  it('ne rejoue rien pour une case déjà remplie au chargement', () => {
+    renderCell({ value: 24, preview: undefined, writable: false, inkKey: null });
+
+    expect(screen.getByText('24')).not.toHaveClass('ink-write');
+  });
+});
+
 describe('<ScoreCell /> — aperçu', () => {
   it('porte une classe distincte de l’écriture, au-delà de la couleur', () => {
     renderCell();
