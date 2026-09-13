@@ -31,4 +31,14 @@ describe('<DiceScene /> — le gobelet', () => {
     expect(game.rolls).toBe(0);
     expect(screen.getByTestId('gobelet')).toBeInTheDocument();
   });
+
+  it('le tapis encaisse à l’atterrissage d’un jet', () => {
+    render(
+      <DiceScene game={vueFraiche()} activeName="Alice" mulliganLeft={false} armedNotice={null} />,
+    );
+
+    // C'est le tapis qui reçoit le choc : le dé et son ombre bougeaient déjà,
+    // mais la surface sous eux restait de marbre.
+    expect(screen.getByTestId('tapis-des')).toHaveClass('dice-table');
+  });
 });

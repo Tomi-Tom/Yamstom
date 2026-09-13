@@ -186,7 +186,7 @@ export function DiceScene({
       </header>
 
       {/* Les cinq positions, dans un ordre qui ne bouge jamais de la partie (R23). */}
-      <div className="dice-table flex flex-wrap items-center justify-center">
+      <div data-testid="tapis-des" className="dice-table flex flex-wrap items-center justify-center">
         {POSITIONS.map((index) => (
           <Die
             key={index}

@@ -542,3 +542,55 @@
     transform: rotate(-70deg);
   }
 }
+
+/**
+ * Geste 2 — le feutre encaisse.
+ *
+ * Le dé arrivait de haut, rebondissait et se posait ; son ombre suivait. Mais la
+ * surface sous lui ne bougeait pas d'un cheveu, et c'est ce qui faisait que les
+ * cinq cubes semblaient tomber sur du verre. Ici le tapis se creuse à l'instant
+ * du contact — une ombre courte qui bloome au bord bas des dés, puis s'efface.
+ *
+ * Le voile vit dans un pseudo-élément et non sur `.dice-table` elle-même : un
+ * `box-shadow` sur le conteneur aurait dessiné un cadre autour des cinq dés,
+ * alors que ce qu'on veut est une tache sous eux.
+ */
+.dice-table {
+  position: relative;
+}
+
+.dice-table::after {
+  content: '';
+  position: absolute;
+  inset: -0.35rem -0.5rem;
+  border-radius: 14px;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 70% 130% at 50% 100%, rgb(60 44 20 / 0.3), transparent 72%);
+}
+
+.dice-table:has(.die-tilt.is-landing)::after {
+  animation: tapis-encaisse var(--tumble-ms, 450ms) cubic-bezier(0.3, 0.1, 0.2, 1) both;
+}
+
+@keyframes tapis-encaisse {
+  0%,
+  38% {
+    opacity: 0;
+    transform: scaleY(0.88);
+  }
+  56% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dice-table:has(.die-tilt.is-landing)::after {
+    animation: none;
+  }
+}
