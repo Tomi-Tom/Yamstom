@@ -14,9 +14,22 @@ import { BoutonSon, LienArcade } from '@tombp/arcade';
 import { motion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 
-import { slotsFor, type PlayerInfo, type RoomOptions, type RoomView } from '@yamstom/engine';
+import {
+  DEFAULT_OPTIONS,
+  slotsFor,
+  type PlayerInfo,
+  type RoomOptions,
+  type RoomView,
+} from '@yamstom/engine';
 
-import { OPTION_GROUPS, seatOf, SPRING, TEMPS_CHOICES, type ToggleKey } from '../anim/tokens.js';
+import {
+  OPTION_GROUPS,
+  OPTION_LIST,
+  seatOf,
+  SPRING,
+  TEMPS_CHOICES,
+  type ToggleKey,
+} from '../anim/tokens.js';
 import { ThemeToggle } from '../components/ThemeToggle.js';
 import { addBot, leaveTable, removeBot, startGame, updateOptions } from '../lib/actions.js';
 import { ARCADE_ID } from '../lib/identity.js';
@@ -31,8 +44,27 @@ export function Lobby({ room }: { room: RoomView }) {
 
   const count = room.players.length;
   const canStart = count >= room.minPlayers && count <= room.maxPlayers;
-  const seats = Array.from({ length: room.maxPlayers }, (_, seat) => seat);
+  const taken = [...room.players].sort((a, b) => a.seat - b.seat);
+  const free = Array.from({ length: room.maxPlayers }, (_, seat) => seat).filter(
+    (seat) => !room.players.some((player) => player.seat === seat),
+  );
   const cells = slotsFor(room.options).length;
+
+  /*
+    Le pli des variantes : ouvert d'emblée là où la place existe (40 rem), replié
+    sur un téléphone. Lu une fois au montage, sans écouteur de redimensionnement
+    — on ne fait pas tourner son téléphone pour régler une partie de Yams, et un
+    pli qui se rouvre tout seul sous le doigt serait pire que le défaut.
+  */
+  const [variantesOuvertes, setVariantesOuvertes] = useState(
+    () => globalThis.matchMedia?.('(min-width: 40rem)').matches === true,
+  );
+
+  // L'écart au défaut, dit comme la table le dit en cours de partie.
+  const ecarts = OPTION_LIST.filter(
+    (option) => room.options[option.id] !== DEFAULT_OPTIONS[option.id],
+  ).map((option) => (room.options[option.id] ? option.label : `sans ${option.label.toLowerCase()}`));
+  const resume = ecarts.length > 0 ? ecarts.join(' · ') : 'réglages par défaut';
 
   const copyLink = async () => {
     const link = invitationLink(room.code, location.origin);
@@ -53,7 +85,7 @@ export function Lobby({ room }: { room: RoomView }) {
         className="relative z-10 mx-auto flex w-[min(54rem,100%)] flex-col gap-4"
       >
         {/* --- L'en-tête de la feuille : le code, et comment le partager --- */}
-        <header className="sheet flex flex-wrap items-center justify-between gap-4 p-5">
+        <header className="sheet flex flex-wrap items-center justify-between gap-3 p-4 sm:gap-4 sm:p-5">
           {/* Le retour à l'arcade ouvre l'en-tête, à gauche : c'est sa place
               dans les onze jeux, et le salon est un écran où l'on peut encore
               partir sans rien perdre. */}
@@ -90,7 +122,7 @@ export function Lobby({ room }: { room: RoomView }) {
         </header>
 
         {/* --- Les sièges --- */}
-        <section className="sheet p-5">
+        <section className="sheet p-4 sm:p-5">
           <SectionTitle
             title="À la table"
             aside={`${String(count)} joueur${count > 1 ? 's' : ''} sur ${String(room.maxPlayers)} · ${String(cells)} cases, donc ${String(cells)} tours`}
@@ -106,31 +138,61 @@ export function Lobby({ room }: { room: RoomView }) {
             )}
           </SectionTitle>
 
+          {/*
+            Les sièges occupés en cartes, les libres en une seule bande comptée.
+            Six « Place libre » identiques tenaient six cartes, soit les deux
+            tiers d'un écran de téléphone pour une information qui tient en
+            trois mots. La bande garde les pastilles des sièges restants : on y
+            lit toujours quelle couleur attend qui arrive.
+          */}
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {seats.map((seat) => (
+            {taken.map((player) => (
               <SeatRow
-                key={seat}
-                seat={seat}
-                player={room.players.find((candidate) => candidate.seat === seat)}
-                isMe={room.players.find((candidate) => candidate.seat === seat)?.id === playerId}
+                key={player.seat}
+                seat={player.seat}
+                player={player}
+                isMe={player.id === playerId}
                 isHost={isHost}
               />
             ))}
+            {free.length > 0 && <FreeSeats seats={free} />}
           </ul>
 
-          <p className="mt-3 text-xs" style={{ color: 'var(--ink-lo)' }}>
+          <p className="mt-3 text-xs max-sm:sr-only" style={{ color: 'var(--ink-lo)' }}>
             Les sièges sont attribués dans l’ordre d’arrivée, et ils fixent l’ordre de jeu
             pour toute la partie. Un joueur qui part en cours de route est remplacé par un
             robot : la partie des autres n’a pas à s’arrêter.
           </p>
         </section>
 
-        {/* --- Les huit variantes --- */}
-        <section className="sheet p-5">
-          <SectionTitle
-            title="Les règles de la maison"
-            aside={isHost ? 'vous décidez' : 'réglées par l’hôte'}
-          />
+        {/* --- Les huit variantes, repliées derrière ce qu'elles changent --- */}
+        <section className="sheet p-4 sm:p-5">
+          {/*
+            Dépliées, les huit cases et leurs phrases d'explication faisaient à
+            elles seules un écran et demi de téléphone — et neuf fois sur dix
+            on n'y touche pas. Le résumé dit l'écart au défaut en une ligne ;
+            qui veut régler ouvre. Sur un écran large, le pli s'ouvre de
+            lui-même au premier rendu : la place existe, et l'hôte y règle la
+            partie sans clic supplémentaire.
+          */}
+          <details
+            data-testid="repli-variantes"
+            open={variantesOuvertes}
+            onToggle={(event) => setVariantesOuvertes(event.currentTarget.open)}
+          >
+            <summary className="cursor-pointer list-none">
+              <SectionTitle
+                title="Les règles de la maison"
+                aside={isHost ? 'vous décidez' : 'réglées par l’hôte'}
+              >
+                <span className="text-[11px] font-bold" style={{ color: 'var(--bille)' }}>
+                  {variantesOuvertes ? 'replier' : 'déplier'}
+                </span>
+              </SectionTitle>
+              <p className="pt-2 text-xs" style={{ color: 'var(--ink-lo)' }}>
+                {resume}
+              </p>
+            </summary>
 
           <div className="mt-4 flex flex-col gap-5">
             {OPTION_GROUPS.map((group) => (
@@ -165,34 +227,46 @@ export function Lobby({ room }: { room: RoomView }) {
               partie et ne bougent plus jusqu’à la fin.
             </p>
           )}
+          </details>
         </section>
 
         {/* --- Le réglage personnel, séparé des variantes de la table --- */}
-        <section className="sheet p-5">
+        <section className="sheet p-4 sm:p-5">
           <SectionTitle title="Votre confort" aside="ne concerne que votre écran" />
           <div className="mt-3">
             <DiceNumeralsToggle />
           </div>
         </section>
 
-        {isHost ? (
-          <button
-            type="button"
-            onClick={() => void startGame()}
-            disabled={!canStart}
-            className="btn-ink px-4 py-4 text-lg font-bold"
-          >
-            {canStart
-              ? 'Lancer la partie'
-              : `Il faut au moins ${String(room.minPlayers)} joueurs (${String(count)} sur ${String(room.maxPlayers)})`}
-          </button>
-        ) : (
-          <p className="py-3 text-center text-sm" style={{ color: 'var(--ink-mid)' }}>
-            {canStart
-              ? 'Tout est prêt — l’hôte peut lancer la partie.'
-              : `En attente de joueurs (${String(count)} sur ${String(room.maxPlayers)})`}
-          </p>
-        )}
+        {/*
+          Le lancement reste sous le pouce. En flux, il tombait au bas d'un
+          document de trois écrans : l'hôte devait redescendre tout le salon
+          pour lancer, chaque fois qu'il ajoutait un robot. Amarré, il ne bouge
+          plus ; là où la place existe, il reprend sa position en flux.
+        */}
+        <div
+          className="lobby-launch-dock sticky bottom-0 -mx-4 flex flex-col border-t bg-[var(--paper-desk)] px-4 pt-3 pb-[calc(0.9rem+env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0"
+          style={{ borderColor: 'var(--rule-firm)' }}
+        >
+          {isHost ? (
+            <button
+              type="button"
+              onClick={() => void startGame()}
+              disabled={!canStart}
+              className="btn-ink px-4 py-4 text-lg font-bold"
+            >
+              {canStart
+                ? 'Lancer la partie'
+                : `Il faut au moins ${String(room.minPlayers)} joueurs (${String(count)} sur ${String(room.maxPlayers)})`}
+            </button>
+          ) : (
+            <p className="py-3 text-center text-sm" style={{ color: 'var(--ink-mid)' }}>
+              {canStart
+                ? 'Tout est prêt — l’hôte peut lancer la partie.'
+                : `En attente de joueurs (${String(count)} sur ${String(room.maxPlayers)})`}
+            </p>
+          )}
+        </div>
       </motion.main>
     </div>
   );
@@ -240,29 +314,11 @@ function SeatRow({
   isHost,
 }: {
   seat: number;
-  player: PlayerInfo | undefined;
+  player: PlayerInfo;
   isMe: boolean;
   isHost: boolean;
 }) {
   const identity = seatOf(seat);
-
-  if (player === undefined) {
-    return (
-      <li
-        className="card-sunk flex items-center gap-3 px-3 py-2.5 text-sm"
-        style={{ color: 'var(--ink-lo)' }}
-      >
-        <span
-          className="grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold"
-          style={{ border: `1px dashed ${identity.color}`, color: identity.color, opacity: 0.6 }}
-          aria-hidden="true"
-        >
-          {identity.mark}
-        </span>
-        Place libre
-      </li>
-    );
-  }
 
   return (
     <motion.li
@@ -484,7 +540,11 @@ function DiceNumeralsToggle() {
       <Switch checked={value} muted={false} />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-sm font-bold">Chiffres sur les dés</span>
-        <span id="numerals-hint" className="text-xs leading-snug" style={{ color: 'var(--ink-mid)' }}>
+        <span
+          id="numerals-hint"
+          className="text-xs leading-snug max-sm:sr-only"
+          style={{ color: 'var(--ink-mid)' }}
+        >
           Surimprime la valeur au centre du dé, en plus des points. Le réglage est mémorisé
           sur cette machine et ne concerne personne d’autre.
         </span>
@@ -515,5 +575,41 @@ function Switch({ checked, muted }: { checked: boolean; muted: boolean }) {
         transition={SPRING.toggle}
       />
     </span>
+  );
+}
+
+/**
+ * Les places encore libres, en une seule bande.
+ *
+ * Les pastilles disent quelles couleurs attendent : c'est la seule chose qu'un
+ * siège vide ait à dire, et elle se lit d'un coup d'œil au lieu de descendre sur
+ * quatre cartes identiques.
+ */
+function FreeSeats({ seats }: { seats: readonly number[] }) {
+  return (
+    <li
+      className="card-sunk flex items-center gap-3 px-3 py-2.5 text-sm sm:col-span-2"
+      style={{ color: 'var(--ink-lo)' }}
+    >
+      <span className="flex shrink-0 items-center gap-1" aria-hidden="true">
+        {seats.map((seat) => {
+          const identity = seatOf(seat);
+          return (
+            <span
+              key={seat}
+              className="grid size-7 place-items-center rounded-full text-[10px] font-bold"
+              style={{
+                border: `1px dashed ${identity.color}`,
+                color: identity.color,
+                opacity: 0.6,
+              }}
+            >
+              {identity.mark}
+            </span>
+          );
+        })}
+      </span>
+      {seats.length} place{seats.length > 1 ? 's' : ''} libre{seats.length > 1 ? 's' : ''}
+    </li>
   );
 }
