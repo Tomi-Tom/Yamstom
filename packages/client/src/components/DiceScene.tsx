@@ -282,9 +282,14 @@ function ActionBar({
     // refaire à la main.
     if (!firstRollStuck) {
       return (
-        <p className="text-center text-sm font-semibold" style={{ color: 'var(--ink-mid)' }}>
-          Les dés partent…
-        </p>
+        <div data-testid="gobelet" className="dice-cup flex flex-col items-center gap-1.5">
+          {/* Le gobelet se retourne une fois, et s'arrête penché : l'attente du
+              premier lancer devient un geste au lieu d'une phrase. */}
+          <span aria-hidden="true" className="dice-cup-shape" />
+          <p className="text-center text-sm font-semibold" style={{ color: 'var(--ink-mid)' }}>
+            Les dés partent…
+          </p>
+        </div>
       );
     }
     return (

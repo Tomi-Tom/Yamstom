@@ -505,3 +505,40 @@
     transition: none;
   }
 }
+
+/**
+ * Geste 1 — le gobelet.
+ *
+ * Le premier lancer part tout seul (R20) : entre l'ordre et les dés sur le
+ * tapis, il ne se passait rien qu'une phrase. Le gobelet fait ce que fait une
+ * main autour d'une vraie table — il se retourne, et il reste posé de travers.
+ * Une seule fois, pas en boucle : ce n'est pas un indicateur de chargement.
+ */
+.dice-cup-shape {
+  width: 28px;
+  height: 34px;
+  border-radius: 6px 6px 14px 14px;
+  background: linear-gradient(160deg, #6b4a30, #4a3320);
+  box-shadow: inset 0 -4px 6px -4px rgb(0 0 0 / 0.6);
+  transform-origin: 50% 100%;
+  animation: cup-tip 520ms ease-in-out both;
+}
+
+@keyframes cup-tip {
+  0% {
+    transform: rotate(0deg);
+  }
+  45% {
+    transform: rotate(-95deg);
+  }
+  100% {
+    transform: rotate(-70deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dice-cup-shape {
+    animation: none;
+    transform: rotate(-70deg);
+  }
+}
