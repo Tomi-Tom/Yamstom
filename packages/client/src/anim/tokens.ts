@@ -107,16 +107,6 @@ export const NOTICE_MS = 3600;
 export const ANNOUNCEMENT_MS = 2200;
 
 /**
- * Durée de l'annonce « à vous de jouer », en millisecondes.
- *
- * Courte à dessein. À six joueurs et treize tours, elle paraît treize fois par
- * partie : assez longue pour qu'on ne la rate pas en regardant ailleurs, assez
- * brève pour ne jamais se mettre entre le joueur et son premier lancer. Un clic
- * la renvoie avant terme, et elle ne bloque rien pendant qu'elle est là.
- */
-export const TURN_MS = 1400;
-
-/**
  * Tempo appliqué quand le système demande moins de mouvement.
  *
  * On ne supprime aucune étape : l'ordre des évènements est une information, et

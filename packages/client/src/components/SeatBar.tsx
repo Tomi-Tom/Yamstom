@@ -17,11 +17,12 @@
  * motif. Une couleur seule est un siège invisible pour une partie des joueurs.
  */
 
+import { motion } from 'motion/react';
 import { useEffect, useRef, type JSX } from 'react';
 
 import type { GameView, RoomView, Sheet, Slot } from '@yamstom/engine';
 
-import { seatOf, SLOT_COPY } from '../anim/tokens.js';
+import { seatOf, SLOT_COPY, SPRING } from '../anim/tokens.js';
 import { formatCountdown, URGENT_MS } from '../lib/clock.js';
 import { nameAtSeat, playerAtSeat, shownSheetOf } from '../lib/store.js';
 import { totalsOfSheet, turnClockPhrase, turnClockReason } from '../lib/table.js';
@@ -93,6 +94,24 @@ export function SeatBar({
                 ['--seat-wash' as string]: identity.wash,
               }}
             >
+              {/*
+                La suspension : un halo unique qui **glisse** d'un siège à
+                l'autre au passage de main, au lieu de s'allumer ici et de
+                s'éteindre là. C'est le même objet — `layoutId` le dit à Motion
+                — et c'est ce qui fait qu'on suit la main du regard sans qu'un
+                voile vienne couper l'écran pour l'annoncer.
+              */}
+              {active && (
+                <motion.span
+                  layoutId="seat-halo"
+                  className="seat-halo pointer-events-none absolute inset-0 rounded-xl"
+                  style={{
+                    boxShadow: `0 0 0 2px ${identity.color}, 0 0 24px -4px ${identity.color}`,
+                  }}
+                  transition={SPRING.panel}
+                  aria-hidden="true"
+                />
+              )}
               <span
                 className={`motif motif-${identity.motif} seat-mark grid shrink-0 place-items-center rounded-full font-bold`}
                 style={{ background: identity.color, color: identity.ink }}

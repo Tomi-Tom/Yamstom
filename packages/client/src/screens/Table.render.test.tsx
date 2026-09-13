@@ -72,4 +72,14 @@ describe('<Table /> — le bureau', () => {
     const colonne = screen.getByTestId('colonne-des');
     expect(colonne.className).toMatch(/justify-end/);
   });
+
+  it('le siège actif porte un halo qui glisse, aucun voile plein écran', () => {
+    const { room } = seed(2);
+    render(<Table room={room} />);
+
+    // Le voile décolorait tout l'écran pendant 1 400 ms au moment précis où le
+    // joueur veut lancer. La suspension glisse à sa place, sur le siège actif.
+    expect(screen.queryByText('À vous de jouer')).not.toBeInTheDocument();
+    expect(document.querySelector('.seat-halo')).toBeInTheDocument();
+  });
 });
