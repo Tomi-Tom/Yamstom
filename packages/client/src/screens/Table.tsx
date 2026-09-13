@@ -26,6 +26,7 @@
  * lui-même (R151) et que la cacher serait déloyal.
  */
 
+import { BoutonSon } from '@tombp/arcade';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useState, type JSX } from 'react';
 
@@ -358,6 +359,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
                 Mais c'est irréversible, et une partie à six dure une demi-heure :
                 ce bouton, haut à droite, est exactement là où l'on clique par
                 réflexe pour fermer quelque chose. Il demande donc deux fois. */}
+            <BoutonSon />
             <ThemeToggle />
             {leaving ? (
               <span className="flex items-center gap-1.5">

@@ -6,7 +6,7 @@
  * c'est là que les autres joueurs peuvent les lire avant que ça commence.
  */
 
-import { LienArcade } from '@tombp/arcade';
+import { BoutonSon, LienArcade } from '@tombp/arcade';
 import { motion } from 'motion/react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
@@ -67,7 +67,13 @@ export function Home({ initialCode }: { initialCode: string }) {
             <LienArcade id={ARCADE_ID} className="shrink-0" />
             <Hand />
           </div>
-          <ThemeToggle className="shrink-0" />
+          {/* Le son en haut à droite, à côté du thème : c'est la place que le
+              cadre commun lui donne dans les onze jeux, et il partage sa clé
+              `tombp.volume` avec le hub. */}
+          <div className="flex shrink-0 items-center gap-2">
+            <BoutonSon />
+            <ThemeToggle />
+          </div>
         </div>
 
         <h1 className="mt-5 text-[2.9rem] leading-none font-bold tracking-tight">

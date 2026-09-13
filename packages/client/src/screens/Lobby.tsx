@@ -10,7 +10,7 @@
  * Yams les coups surprenants sont exactement ce que règlent ces huit cases.
  */
 
-import { LienArcade } from '@tombp/arcade';
+import { BoutonSon, LienArcade } from '@tombp/arcade';
 import { motion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 
@@ -70,6 +70,7 @@ export function Lobby({ room }: { room: RoomView }) {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <BoutonSon />
             <ThemeToggle />
             <button
               type="button"
