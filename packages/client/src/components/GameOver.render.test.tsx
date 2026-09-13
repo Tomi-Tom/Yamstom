@@ -68,6 +68,9 @@ describe('<GameOver />', () => {
       'href',
       'https://arcade.tombp.fr/#TBP-006',
     );
+    // Le verdict est écrit au serif du carnet : c'est un registre relié qu'on
+    // referme, pas une notification.
+    expect(screen.getByRole('heading', { level: 2 })).toHaveClass('font-serif-carnet');
   });
 
   it('propose de quitter mais pas de relancer à un invité', () => {

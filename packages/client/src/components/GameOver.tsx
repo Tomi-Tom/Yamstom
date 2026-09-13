@@ -77,7 +77,7 @@ export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JS
             Grille pleine · {game.turns} tours
           </span>
         </div>
-        <h2 className="text-lg leading-tight font-bold">{headline}</h2>
+        <h2 className="font-serif-carnet text-lg leading-tight font-bold">{headline}</h2>
       </header>
 
       <ol className="flex flex-col gap-1">

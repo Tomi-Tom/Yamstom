@@ -243,7 +243,9 @@ export function ScoreGrid({
         }}
       >
         <span
-          className={tone === 'fort' ? 'text-[13px] font-bold' : 'text-[11px] font-bold'}
+          className={
+            tone === 'fort' ? 'font-serif-carnet text-[13px] font-bold' : 'text-[11px] font-bold'
+          }
           style={{ color: tone === 'fort' ? 'var(--ink-hi)' : 'var(--ink-mid)' }}
         >
           {label}
@@ -267,6 +269,11 @@ export function ScoreGrid({
           }}
         >
           <span
+            /* Le chiffre reste en Outfit : le serif du carnet est un caractère
+               de titre, sans chasse tabulaire garantie, et les totaux d'une
+               grille doivent s'aligner d'une colonne à l'autre et ne pas
+               frémir sous le compteur qui roule. Le serif signe le mot
+               « Total » ; l'arithmétique garde ses chiffres tabulaires. */
             className={tone === 'fort' ? 'tnum text-base font-bold' : 'tnum text-xs font-bold'}
             style={{ color: tone === 'fort' ? column.identity.shade : 'var(--ink-mid)' }}
           >

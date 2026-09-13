@@ -76,7 +76,7 @@ export function Home({ initialCode }: { initialCode: string }) {
           </div>
         </div>
 
-        <h1 className="mt-5 text-[2.9rem] leading-none font-bold tracking-tight">
+        <h1 className="font-serif-carnet mt-5 text-[2.9rem] leading-none font-bold tracking-tight">
           Yams<span style={{ color: 'var(--crayon)' }}>tom</span>
         </h1>
         <p className="mt-2 text-sm" style={{ color: 'var(--ink-mid)' }}>
