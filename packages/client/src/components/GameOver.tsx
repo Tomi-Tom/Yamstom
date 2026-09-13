@@ -15,15 +15,22 @@
 
 import { LienArcade } from '@tombp/arcade';
 import { motion } from 'motion/react';
-import type { JSX } from 'react';
+import { useState, type JSX } from 'react';
 
-import type { GameView, RoomView, Sheet } from '@yamstom/engine';
+import { UPPER_BONUS_THRESHOLD, type GameView, type RoomView, type Sheet } from '@yamstom/engine';
 
 import { seatOf, SPRING } from '../anim/tokens.js';
 import { leaveTable, rematch } from '../lib/actions.js';
-import { ARCADE_ID } from '../lib/identity.js';
+import {
+  ARCADE_ID,
+  loadRecord,
+  loadSerie,
+  saveRecord,
+  saveSerie,
+  type Serie,
+} from '../lib/identity.js';
 import { nameAtSeat, shownSheetOf, upperPace } from '../lib/store.js';
-import { enumerate, totalsOfSheet } from '../lib/table.js';
+import { enumerate, totalsOfSheet, type ColumnTotals } from '../lib/table.js';
 
 export interface GameOverProps {
   game: GameView;
@@ -42,12 +49,24 @@ export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JS
         seat: player.seat,
         identity: seatOf(player.seat),
         name: nameAtSeat(room, player.seat),
+        sheet,
         totals: totalsOfSheet(sheet, game.slots, game.options, player.extraYams),
         pace: upperPace(sheet),
         won: winners.has(player.seat),
       };
     })
     .sort((a, b) => b.totals.total - a.totals.total || a.seat - b.seat);
+
+  /*
+    La raison de revenir, calculée une fois par partie.
+
+    Elle lit et écrit deux mémoires locales — le meilleur total vu sur cette
+    machine, et la suite de victoires sur cette table. Calculée une seule fois,
+    au montage : elle consulte un record qu'elle met à jour, et la recalculer
+    changerait la phrase sous les yeux du lecteur. L'empreinte de la partie fait
+    le reste — un remontage ne compte pas deux fois la même victoire.
+  */
+  const [raison] = useState(() => raisonDeRevenir(ranking, room.code));
 
   const shared = game.winners.length > 1;
   const names = game.winners.map((seat) => nameAtSeat(room, seat));
@@ -119,6 +138,12 @@ export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JS
         ))}
       </ol>
 
+      {/* Sous le classement, une phrase de plus : ce que cette partie a eu de
+          particulier, ou ce qui se joue à la prochaine. */}
+      <p data-testid="anecdote-partie" className="text-xs" style={{ color: 'var(--ink-lo)' }}>
+        {raison}
+      </p>
+
       {game.options.departageEgalites && shared && (
         <p className="text-[11px]" style={{ color: 'var(--ink-lo)' }}>
           Le départage n’a pas suffi à séparer ces grilles.
@@ -159,4 +184,72 @@ export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JS
       </div>
     </motion.section>
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* Une raison de revenir                                               */
+/* ------------------------------------------------------------------ */
+
+interface Entree {
+  name: string;
+  sheet: Sheet;
+  totals: ColumnTotals;
+  won: boolean;
+}
+
+/**
+ * Ce que cette partie a eu de particulier, en une phrase.
+ *
+ * Tout vient de ce que le moteur sait déjà : un Yams posé, un bonus manqué de
+ * peu, un record de machine battu, une série qui court. Rien n'est inventé et
+ * rien n'est demandé au serveur — les tables ne survivent pas à leur partie.
+ */
+function raisonDeRevenir(ranking: readonly Entree[], code: string): string {
+  const meilleur = ranking[0];
+  if (meilleur === undefined) return 'Revanche ?';
+
+  // L'empreinte : les totaux dans l'ordre. Deux parties successives sur la même
+  // table ne la partagent pas, et un remontage du composant, si.
+  const empreinte = ranking.map((entree) => String(entree.totals.total)).join('-');
+
+  const record = loadRecord();
+  if (meilleur.totals.total > record) {
+    saveRecord(meilleur.totals.total);
+    if (record > 0) {
+      return `${String(meilleur.totals.total)} points : le meilleur total vu sur cet écran, devant ${String(record)}.`;
+    }
+  }
+
+  const serie = compterSerie(code, meilleur.name, empreinte);
+  if (serie >= 2) {
+    return `${meilleur.name} gagne ${String(serie)} fois de suite sur cette table.`;
+  }
+
+  const yams = ranking.find((entree) => (entree.sheet.yams ?? 0) > 0 || entree.totals.extra > 0);
+  if (yams !== undefined) return `Un Yams dans la partie, signé ${yams.name}.`;
+
+  const deuxPoints = ranking
+    .filter((entree) => entree.totals.bonus === 0)
+    .sort((a, b) => a.totals.upper - b.totals.upper)
+    .at(-1);
+  if (deuxPoints !== undefined && deuxPoints.totals.upper >= UPPER_BONUS_THRESHOLD - 8) {
+    const manque = UPPER_BONUS_THRESHOLD - deuxPoints.totals.upper;
+    return `Bonus manqué de ${String(manque)} point${manque > 1 ? 's' : ''} par ${deuxPoints.name}.`;
+  }
+
+  const ecart = meilleur.totals.total - (ranking[1]?.totals.total ?? meilleur.totals.total);
+  if (ranking.length > 1 && ecart <= 10) {
+    return `${String(ecart)} point${ecart > 1 ? 's' : ''} d'écart : la revanche se joue là.`;
+  }
+  return 'Revanche ?';
+}
+
+/** La suite de victoires du même nom sur cette table, mise à jour au passage. */
+function compterSerie(code: string, gagnant: string, empreinte: string): number {
+  const precedente: Serie | null = loadSerie(code);
+  if (precedente !== null && precedente.empreinte === empreinte) return precedente.suite;
+
+  const suite = precedente !== null && precedente.nom === gagnant ? precedente.suite + 1 : 1;
+  saveSerie(code, { nom: gagnant, suite, empreinte });
+  return suite;
 }

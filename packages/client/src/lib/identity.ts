@@ -139,3 +139,56 @@ export function applyTheme(theme: Theme): void {
   // et la barre du navigateur annonçait une page qui n'existait plus.
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[theme]);
 }
+
+/* ------------------------------------------------------------------ */
+/* La mémoire d'une table : le record, et la série                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Ce que cette machine a vu de mieux, et qui gagne d'affilée sur cette table.
+ *
+ * Par **navigateur**, pas par joueur : le serveur ne garde rien d'une table
+ * entre deux parties — les tables vides sont recyclées — et ce plan ne touche
+ * pas au serveur. Un vrai classement partagé demanderait un espace que ce jeu
+ * n'a pas ; le dire ici vaut mieux que de le laisser croire.
+ */
+const RECORD_KEY = 'yamstom.record';
+
+const serieKey = (code: string) => `yamstom.serie.${code.toUpperCase()}`;
+
+export interface Serie {
+  /** Le nom qui gagne d'affilée. */
+  nom: string;
+  /** Nombre de victoires consécutives, au moins 1. */
+  suite: number;
+  /**
+   * L'empreinte de la dernière partie comptée.
+   *
+   * Sans elle, un remontage du composant — le mode strict de React en rend deux
+   * — compterait deux fois la même victoire.
+   */
+  empreinte: string;
+}
+
+export function loadRecord(): number {
+  const value = read<unknown>(RECORD_KEY, 0);
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+export function saveRecord(total: number): void {
+  write(RECORD_KEY, total);
+}
+
+export function loadSerie(code: string): Serie | null {
+  const value = read<unknown>(serieKey(code), null);
+  if (typeof value !== 'object' || value === null) return null;
+  const { nom, suite, empreinte } = value as Partial<Serie>;
+  if (typeof nom !== 'string' || typeof suite !== 'number' || typeof empreinte !== 'string') {
+    return null;
+  }
+  return { nom, suite, empreinte };
+}
+
+export function saveSerie(code: string, serie: Serie): void {
+  write(serieKey(code), serie);
+}

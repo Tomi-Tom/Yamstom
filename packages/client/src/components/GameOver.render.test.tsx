@@ -73,6 +73,20 @@ describe('<GameOver />', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveClass('font-serif-carnet');
   });
 
+  it('affiche une raison de revenir : le meilleur total et une anecdote', () => {
+    const state = playToEnd(2);
+    const game = viewFor(state, 0);
+    const room = roomFixture(['Alice', 'Bob']);
+    const shownSheets = state.players.map((player) => player.sheet);
+
+    render(<GameOver game={game} room={room} shownSheets={shownSheets} isHost />);
+
+    // Un chiffre et un classement disent qui a gagné ; ils ne donnent aucune
+    // raison de relancer. L'anecdote en donne une, tirée de ce que le moteur
+    // sait déjà de la partie qu'on vient de jouer.
+    expect(screen.getByTestId('anecdote-partie')).toBeInTheDocument();
+  });
+
   it('propose de quitter mais pas de relancer à un invité', () => {
     const state = playToEnd(2);
     const game = viewFor(state, 0);
