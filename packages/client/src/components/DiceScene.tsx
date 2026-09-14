@@ -34,6 +34,7 @@ import type { GameView } from '@yamstom/engine';
 import { seatOf } from '../anim/tokens.js';
 import { manualFirstRoll, roll } from '../lib/actions.js';
 import { THROW_MS } from '../lib/queue.js';
+import { mettreEnReserve, poserDe, secouerGobelet } from '../audio/bruitages.js';
 import { useStore } from '../lib/store.js';
 import { padKeep, rerollCount, rollLabel, toggleFace } from '../lib/table.js';
 import { Die } from './Die.js';
@@ -78,6 +79,22 @@ export function DiceScene({
   const [keep, setKeep] = useState<boolean[]>(() => padKeep(shownKept));
   const [spinning, setSpinning] = useState(false);
 
+  /*
+    Les cinq dés qui touchent le feutre, et le gobelet qu'on secoue avant eux.
+
+    Avant le premier geste du joueur il n'y a pas de contexte audio : ces appels
+    sont alors silencieux, sans erreur ni avertissement. C'est voulu — le
+    navigateur refuse le son tant que personne n'a touché la page, et le bouton
+    de son du cadre commun pose l'amorce au premier contact.
+  */
+  useEffect(() => {
+    if (rollId > 0) poserDe();
+  }, [rollId]);
+
+  useEffect(() => {
+    if (game.myTurn && game.rolls === 0 && !game.over) secouerGobelet();
+  }, [game.myTurn, game.rolls, game.over]);
+
   // Le masque local se réinitialise sur ce que le moteur a effectivement gardé :
   // les dés mis de côté le restent d'un lancer à l'autre, ce que R23 promet, et
   // aucun état local ne peut diverger de la table.
@@ -110,7 +127,17 @@ export function DiceScene({
 
   const toggleDie = useCallback(
     (index: number) => {
-      setKeep((current) => current.map((flag, at) => (at === index ? !flag : flag)));
+      setKeep((current) => {
+        const suivant = current.map((flag, at) => (at === index ? !flag : flag));
+        // Le son et la vibration ne marquent que la **mise** en réserve, pas le
+        // retrait : on met de côté par choix, on reprend par correction, et
+        // sonner les deux ferait du crépitement à chaque hésitation.
+        if (suivant[index] === true) {
+          mettreEnReserve();
+          navigator.vibrate?.(12);
+        }
+        return suivant;
+      });
     },
     [],
   );

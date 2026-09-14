@@ -39,6 +39,7 @@ import {
 } from '@yamstom/engine';
 
 import { OPTION_LIST, seatOf, SPRING, YAMS_MS } from '../anim/tokens.js';
+import { ecrire, rayer, sonnerFin } from '../audio/bruitages.js';
 import { BonusGauge } from '../components/BonusGauge.js';
 import { ThemeToggle } from '../components/ThemeToggle.js';
 import { DiceScene } from '../components/DiceScene.js';
@@ -127,6 +128,25 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
     const timer = setTimeout(() => setLeaving(false), 6000);
     return () => clearTimeout(timer);
   }, [leaving]);
+
+  /* --- Ce que la table donne à entendre ---------------------------------- */
+
+  /*
+    Le stylo et le crayon suivent la file d'évènements, pas la case : on entend
+    aussi le voisin écrire, ce qui est exactement ce qui se passe autour d'une
+    vraie table — et c'est la seule chose qui dise, sans regarder, qu'un tour
+    vient de se jouer.
+  */
+  useEffect(() => {
+    if (beat === null || beat.event.type !== 'slot-scored') return;
+    if (beat.event.points === 0) rayer();
+    else ecrire();
+  }, [beat]);
+
+  // La cloche, une fois, quand la grille se ferme.
+  useEffect(() => {
+    if (game?.over === true) sonnerFin();
+  }, [game?.over]);
 
   /* --- Le Yams, seul évènement qui prend l'écran ------------------------- */
 
