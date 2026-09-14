@@ -176,7 +176,12 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
     return () => clearTimeout(timer);
   }, [flash]);
 
-  /* --- « À vous de jouer », qui prend l'écran une seconde ----------------- */
+  /*
+    « À vous de jouer » n'a plus d'écran : la tâche 23 a retiré le voile, et la
+    phrase ne vit plus que dans la région vocale (`describe()` la pose en
+    `visible: false`, donc sans bannière). Ce titre restait seul au-dessus de
+    rien ; il est gardé le temps de dire où la chose est passée.
+  */
 
   /* --- Annuler l'armement ------------------------------------------------ */
 

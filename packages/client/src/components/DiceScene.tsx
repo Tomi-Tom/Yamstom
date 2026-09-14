@@ -80,7 +80,14 @@ export function DiceScene({
   const [spinning, setSpinning] = useState(false);
 
   /*
-    Les cinq dés qui touchent le feutre, et le gobelet qu'on secoue avant eux.
+    Le jet qui touche le feutre, et le gobelet qu'on secoue avant lui.
+
+    **Un seul coup par jet, pas un par dé** : la lecture en production du
+    14 septembre au soir compte soixante `poserDe()` pour soixante lancers.
+    C'est ce que le plan demande (tâche 25, « sur le changement de `rollId` »),
+    et il faut le dire ici, parce que les cinq dés retombent en décalé à
+    l'écran (`--tumble-delay`) — l'oreille entend un jet là où l'œil voit cinq
+    atterrissages. Les étager est une décision de rythme, pas une correction.
 
     Avant le premier geste du joueur il n'y a pas de contexte audio : ces appels
     sont alors silencieux, sans erreur ni avertissement. C'est voulu — le
