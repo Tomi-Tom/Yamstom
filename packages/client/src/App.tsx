@@ -7,7 +7,7 @@
  * ferait apparaître un chiffre dans une case avant que les dés ne se posent.
  */
 
-import { contexte, deverrouiller, LienArcade, useVolume } from '@tombp/arcade';
+import { LienArcade } from '@tombp/arcade';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -110,26 +110,6 @@ export function App() {
   useEffect(() => {
     void autoFirstRoll(game);
   }, [game]);
-
-  /*
-    Le volume partagé, poussé jusqu'au bus du son.
-
-    Contournement, et il faut le dire : `@tombp/arcade` n'applique le réglage au
-    gain de son bus qu'à l'intérieur de `deverrouiller()`. Le bouton de son
-    appelle `deverrouiller()` **puis** `basculer()` — dans cet ordre — donc le
-    gain garde l'ancienne valeur jusqu'au son suivant : on coupe, et l'on entend
-    encore le dé qui tombe. Ce rappel, sur le volume lu par `useVolume()`, remet
-    le gain à jour dans la foulée.
-
-    La garde sur `contexte()` est essentielle : ouvrir le contexte hors d'un
-    vrai geste est refusé par le navigateur, et le ferait ici au chargement de
-    la page. Tant que personne n'a touché l'écran, il n'y a rien à régler.
-  */
-  const { volume } = useVolume();
-  useEffect(() => {
-    if (contexte() === null) return;
-    deverrouiller();
-  }, [volume]);
 
   // Une revanche vide les grilles et remet les compteurs à zéro : le premier
   // lancer de la partie suivante doit pouvoir repartir.

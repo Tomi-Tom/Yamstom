@@ -21,17 +21,6 @@ export default defineConfig(
         '@': resolve('./src'),
       },
     },
-    test: {
-      server: {
-        deps: {
-          // Le `dist/` du paquet importe ses voisins sans extension
-          // (`./fiches`) : Vite les résout, Node non. Externalisé, le paquet
-          // tombe donc sur `Cannot find module` en test ; passé par Vite, il
-          // se charge comme dans le navigateur.
-          inline: ['@tombp/arcade'],
-        },
-      },
-    },
     server: {
       // Écoute sur toutes les interfaces : en développement, on veut pouvoir
       // ouvrir la table depuis un téléphone du même réseau.
