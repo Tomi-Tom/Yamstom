@@ -14,32 +14,61 @@
  *
  * Direction artistique : ce sont des dés de famille, pas des dés de casino.
  * Ivoire jauni, angles adoucis, points d'encre noire un peu creusés. Le dé gardé
- * s'enfonce dans le papier et laisse une empreinte ; les autres flottent au-
- * dessus avec une ombre courte.
+ * est **mis de côté** : il descend sur le bord du tapis, dans sa colonne.
+ *
+ * Le mouvement (vol, rebonds, roulis, ramassage) n'est plus ici : il est
+ * calculé par `anim/throw.ts` et joué par WAAPI dans `Die.tsx`. Cette feuille
+ * ne décrit que les poses de repos — celles où chaque animation finit.
  */
 
 .dice-table {
-  /* L'écart vit dans la même feuille que la taille du dé : c'est le même
-     calcul, et le séparer en deux endroits est ce qui l'avait fait faux. */
-  gap: var(--die-gap);
   /*
-   * Le cube fait 46 à 58 px, le bouton qui l'entoure 60 à 75 : la cible de 56 px
-   * est un plancher d'accessibilité, et c'est le **bouton** qui doit l'atteindre,
-   * pas le dessin. Les cinq dés doivent par ailleurs tenir sur une seule ligne —
-   * un tapis qui se replie en deux rangées casse la lecture des positions, que
-   * R23 promet stables. C'est cette contrainte, et elle seule, qui plafonne la
-   * taille : cinq boutons de 1,3 dé plus leurs écarts doivent entrer dans la
-   * colonne des dés, large de 28 rem.
+   * Le tapis : cinq colonnes égales, et sous elles le bord où l'on range les
+   * dés gardés. Une colonne par dé, de largeur fixe : un dé ne déborde jamais
+   * chez son voisin, même de trois-quarts (le cube projeté fait ~1,25 côté).
    */
   --die: clamp(46px, 13vmin, 58px);
   --half: calc(var(--die) / 2);
-  /* L'écart entre deux boutons de dé, compté dans l'arithmétique ci-dessus. */
-  --die-gap: 4px;
+  /* Le pas entre deux dés : le côté, plus l'air qu'il faut pour rouler. */
+  --pitch: calc(var(--die) * 1.38);
+  /* Le bord de rangement, sous les dés, et la descente d'un dé qu'on y range. */
+  --rail: calc(var(--die) * 1.12);
+  --rail-drop: calc(var(--die) * 1.3);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, var(--pitch));
+  justify-content: center;
+  align-items: start;
+  padding-bottom: var(--rail);
+  /* Les hauteurs des dés (`Z.die*`) ne se comparent qu'entre elles. */
+  isolation: isolate;
 
   --dice-face: #fbf6ea;
   --dice-face-shade: #ded0b4;
   --dice-ink: #221d17;
   --keep-ink: #24406f;
+}
+
+/**
+ * Le bord de rangement.
+ *
+ * Un dé gardé n'est pas un dé « plus petit dans un cadre » (audit, § 1.6) : il
+ * est posé à part, sur cette bande, et ne roulera plus. La bande reste discrète
+ * tant qu'elle est vide.
+ */
+.dice-table::before {
+  content: '';
+  position: absolute;
+  left: 0.25rem;
+  right: 0.25rem;
+  bottom: 0;
+  height: var(--rail);
+  border-radius: 10px;
+  border-top: 1px dashed var(--rule-firm);
+  background: rgb(60 44 20 / 0.05);
+  pointer-events: none;
+  z-index: 0;
 }
 
 /**
@@ -55,8 +84,12 @@
  */
 @media (max-width: 640px) {
   .dice-table {
-    --die: clamp(38px, 12vmin, 58px);
-    --die-gap: 2px;
+    --die: clamp(38px, 11vmin, 52px);
+    --pitch: calc(var(--die) * 1.32);
+    /* Sur téléphone, le bord est moins profond : la grille au-dessus a besoin
+       de chaque pixel. Le dé gardé y descend à moitié. */
+    --rail: calc(var(--die) * 0.62);
+    --rail-drop: calc(var(--die) * 0.82);
   }
 }
 
@@ -73,7 +106,9 @@
 @media (orientation: landscape) and (max-height: 560px) and (max-width: 1023px) {
   .dice-table {
     --die: clamp(34px, 9.5vmin, 46px);
-    --die-gap: 3px;
+    --pitch: calc(var(--die) * 1.3);
+    --rail: calc(var(--die) * 0.55);
+    --rail-drop: calc(var(--die) * 0.75);
   }
 
   .dice-scene {
@@ -90,42 +125,52 @@
 
 .die-btn {
   position: relative;
+  z-index: var(--z-dieRest, 1);
   display: grid;
   place-items: center;
-  /* Le trois-quarts élargit le cube projeté d'environ un quart : la boîte du
-     bouton l'anticipe, sinon deux dés voisins se chevauchent. */
-  width: calc(var(--die) * 1.3);
-  height: calc(var(--die) * 1.52);
+  width: var(--pitch);
+  height: calc(var(--die) * 1.45);
   padding: 0;
   border: 0;
   background: none;
   border-radius: 16px;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+  transition: transform 190ms cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
 /**
- * L'empreinte laissée dans le papier par un dé gardé.
+ * Le dé gardé est mis de côté : il descend sur le bord, dans sa colonne.
  *
- * Première des trois marques redondantes de l'état gardé — avec le liseré et la
- * pastille. Une seule ne suffirait pas : l'enfoncement se perd sur un écran mat,
- * le liseré se perd pour qui distingue mal les teintes, la pastille se perd sur
- * un petit écran. Les trois ensemble tiennent.
+ * Un seul geste, et pas deux contraires : l'ancien dé gardé s'enfonçait
+ * (+4 px, × 0,93) **et** se soulevait (−6 px) à la fois (audit, § 1.6).
+ * Il garde sa taille ; son ombre et son liseré descendent avec lui.
  */
-.die-slot {
-  position: absolute;
-  inset: 5px;
-  border-radius: 14px;
-  opacity: 0;
-  transition: opacity 140ms ease;
+.die-btn.is-reserved {
+  z-index: var(--z-dieKept, 2);
+  transform: translateY(var(--rail-drop));
 }
 
-.die-btn[aria-checked='true'] .die-slot {
+/* Le liseré à la couleur du joueur, autour du dé rangé. */
+.die-btn::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--die) * 1.16);
+  height: calc(var(--die) * 1.16);
+  border-radius: 22%;
+  transform: translate(-50%, -50%) scale(0.9);
+  opacity: 0;
+  box-shadow: inset 0 0 0 2px var(--keep-ink);
+  background: rgb(60 44 20 / 0.06);
+  transition: opacity 140ms ease, transform 140ms ease;
+  pointer-events: none;
+}
+
+.die-btn.is-reserved::before {
   opacity: 1;
-  background: rgb(60 44 20 / 0.09);
-  box-shadow:
-    inset 0 2px 5px rgb(60 44 20 / 0.3),
-    inset 0 0 0 2px var(--keep-ink);
+  transform: translate(-50%, -48%) scale(1);
 }
 
 /* --- Le cube ------------------------------------------------------------ */
@@ -143,10 +188,6 @@
   transition: transform 170ms cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
-.die-btn[aria-checked='true'] .die-3d {
-  transform: translateY(4px) scale(0.93);
-}
-
 /*
  * Le dé se soulève sous le pointeur — et sous le pointeur seulement.
  *
@@ -161,7 +202,7 @@
   }
 
   .die-btn[aria-checked='true']:not(:disabled):hover .die-3d {
-    transform: translateY(3px) scale(0.94);
+    transform: translateY(-3px);
   }
 }
 
@@ -187,10 +228,6 @@
   transform: translateY(1px) scale(0.97);
 }
 
-.die-btn[aria-checked='true']:disabled .die-3d {
-  transform: translateY(4px) scale(0.92);
-}
-
 .die-btn:disabled .die-shadow {
   opacity: 0.3;
   width: calc(var(--die) * 0.66);
@@ -201,72 +238,6 @@
   display: block;
   transform: rotateX(-13deg) rotateY(-14deg);
   transform-style: preserve-3d;
-}
-
-/**
- * Le dé qui retombe.
- *
- * La rotation seule donnait un dé qui tourne sur place puis s'arrête net : le
- * mouvement était juste, il n'avait simplement pas de poids. Ici le dé arrive
- * de haut, touche le tapis, rebondit une fois et se pose — ce qui prend
- * exactement le même temps qu'avant, puisque c'est la durée du jet qui commande
- * et qu'elle n'a pas bougé.
- *
- * Le tangage volontairement asymétrique du rebond (`-2deg` puis `1deg`) évite
- * l'impression de ressort vertical, qui trahirait l'animation.
- */
-.die-tilt.is-landing {
-  animation: yams-landing var(--tumble-ms, 450ms) var(--tumble-delay, 0ms)
-    cubic-bezier(0.3, 0.1, 0.2, 1) both;
-}
-
-@keyframes yams-landing {
-  0% {
-    transform: translateY(-46%) scale(0.86) rotateX(-13deg) rotateY(-14deg) rotateZ(-4deg);
-  }
-  52% {
-    transform: translateY(3%) scale(1.05) rotateX(-13deg) rotateY(-14deg) rotateZ(-2deg);
-  }
-  70% {
-    transform: translateY(-11%) scale(0.98) rotateX(-13deg) rotateY(-14deg) rotateZ(1deg);
-  }
-  86% {
-    transform: translateY(2%) scale(1.01) rotateX(-13deg) rotateY(-14deg) rotateZ(0deg);
-  }
-  100% {
-    transform: translateY(0) scale(1) rotateX(-13deg) rotateY(-14deg) rotateZ(0deg);
-  }
-}
-
-/**
- * L'ombre suit la chute.
- *
- * Une ombre qui ne bouge pas pendant que le dé monte et retombe fait flotter le
- * dé au-dessus d'une tache peinte. Elle se resserre et pâlit quand il est en
- * l'air, s'élargit à l'impact, et reprend sa taille au repos.
- */
-.die-btn:has(.die-tilt.is-landing) .die-shadow {
-  animation: yams-landing-shadow var(--tumble-ms, 450ms) var(--tumble-delay, 0ms)
-    cubic-bezier(0.3, 0.1, 0.2, 1) both;
-}
-
-@keyframes yams-landing-shadow {
-  0% {
-    opacity: 0.25;
-    transform: translateX(-50%) scaleX(0.55);
-  }
-  52% {
-    opacity: 1;
-    transform: translateX(-50%) scaleX(1.18);
-  }
-  70% {
-    opacity: 0.6;
-    transform: translateX(-50%) scaleX(0.82);
-  }
-  100% {
-    opacity: 1;
-    transform: translateX(-50%) scaleX(1);
-  }
 }
 
 /**
@@ -290,10 +261,6 @@
   pointer-events: none;
 }
 
-.die-btn[aria-checked='true'] .die-shadow {
-  opacity: 0.45;
-  width: calc(var(--die) * 0.7);
-}
 
 .die-cube {
   position: relative;
@@ -309,42 +276,6 @@
    */
   transform: rotateZ(var(--jitter, 0deg)) rotateX(var(--spin-x, 0deg))
     rotateY(var(--spin-y, 0deg));
-}
-
-.die-cube.is-tumbling {
-  animation: yams-tumble var(--tumble-ms, 450ms) var(--tumble-delay, 0ms)
-    cubic-bezier(0.2, 0.72, 0.26, 1) both;
-}
-
-/**
- * Le culbutage optimiste : le dé part au clic, avant la réponse du serveur.
- *
- * On ne tire aucune valeur de ce côté (R132) — le cube tourne, c'est tout. Dès
- * que `rollId` change, il se pose sur ce que le moteur a tiré.
- */
-.die-cube.is-spinning {
-  animation: yams-spin 560ms linear infinite;
-}
-
-@keyframes yams-tumble {
-  from {
-    transform: rotateZ(calc(var(--jitter, 0deg) + var(--turns, 2) * 360deg))
-      rotateX(calc(var(--spin-x, 0deg) + var(--turns, 2) * 360deg))
-      rotateY(calc(var(--spin-y, 0deg) - var(--turns, 2) * 360deg));
-  }
-  to {
-    transform: rotateZ(var(--jitter, 0deg)) rotateX(var(--spin-x, 0deg))
-      rotateY(var(--spin-y, 0deg));
-  }
-}
-
-@keyframes yams-spin {
-  from {
-    transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg);
-  }
-  to {
-    transform: rotateX(360deg) rotateY(-360deg) rotateZ(180deg);
-  }
 }
 
 /* --- Les six faces ------------------------------------------------------ */
@@ -487,20 +418,13 @@
 /* --- Moins de mouvement --------------------------------------------------- */
 
 /**
- * On pose au lieu d'animer : la feuille principale écrase déjà les durées, on
- * désarme ici le culbutage infini, qui tournerait à 0,01 ms et clignoterait.
- * Aucune étape n'est retirée — l'ordre des évènements est une information.
+ * On pose au lieu d'animer. Le jet, lui, n'est simplement pas joué (`Die.tsx`
+ * lit `prefersReducedMotion`) : le dé est posé sur sa face.
  */
 @media (prefers-reduced-motion: reduce) {
-  .die-cube.is-spinning,
-  .die-cube.is-tumbling,
-  .die-tilt.is-landing,
-  .die-btn:has(.die-tilt.is-landing) .die-shadow {
-    animation: none;
-  }
-
+  .die-btn,
+  .die-btn::before,
   .die-3d,
-  .die-slot,
   .die-pastille {
     transition: none;
   }
@@ -544,93 +468,109 @@
 }
 
 /**
- * Geste 2 — le feutre encaisse.
+ * La fin du tour : les dés glissent vers le gobelet et s'effacent.
  *
- * Le dé arrivait de haut, rebondissait et se posait ; son ombre suivait. Mais la
- * surface sous lui ne bougeait pas d'un cheveu, et c'est ce qui faisait que les
- * cinq cubes semblaient tomber sur du verre. Ici le tapis se creuse à l'instant
- * du contact — une ombre courte qui bloome au bord bas des dés, puis s'efface.
- *
- * Le voile vit dans un pseudo-élément et non sur `.dice-table` elle-même : un
- * `box-shadow` sur le conteneur aurait dessiné un cadre autour des cinq dés,
- * alors que ce qu'on veut est une tache sous eux.
+ * Sans ce geste, la scène affichait le nom du suivant au-dessus des dés du
+ * précédent, avec ses compteurs (audit, § 1.7).
  */
-.dice-table {
-  position: relative;
+.die-btn.is-leaving .die-3d {
+  animation: die-sweep var(--sweep-ms, 220ms) cubic-bezier(0.5, 0, 0.75, 0) forwards;
 }
 
-.dice-table::after {
-  content: '';
-  position: absolute;
-  inset: -0.35rem -0.5rem;
-  border-radius: 14px;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(ellipse 70% 130% at 50% 100%, rgb(60 44 20 / 0.3), transparent 72%);
+.die-btn.is-leaving .die-shadow {
+  animation: die-sweep-shadow var(--sweep-ms, 220ms) ease-in forwards;
 }
 
-.dice-table:has(.die-tilt.is-landing)::after {
-  animation: tapis-encaisse var(--tumble-ms, 450ms) cubic-bezier(0.3, 0.1, 0.2, 1) both;
-}
-
-@keyframes tapis-encaisse {
-  0%,
-  38% {
+@keyframes die-sweep {
+  to {
+    transform: translate(calc(var(--die) * 1.4), calc(var(--die) * -0.25)) scale(0.85);
     opacity: 0;
-    transform: scaleY(0.88);
-  }
-  56% {
-    opacity: 1;
-    transform: scaleY(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scaleY(0.94);
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .dice-table:has(.die-tilt.is-landing)::after {
-    animation: none;
+@keyframes die-sweep-shadow {
+  to {
+    opacity: 0;
   }
 }
 
 /**
- * Geste 3 — le dé gardé change de plan.
+ * Une belle main : les dés qui la font s'allument, l'un après l'autre.
  *
- * L'audit proposait « une ligne en réserve au bord du tapis ». `Die.tsx` interdit
- * de réordonner les cinq positions (R23) : un dé qui change de place oblige à
- * revérifier sa valeur, ce qui est exactement ce qu'on évite en le gardant. Il se
- * soulève donc **sur place** — six pixels, une ombre plus longue — et le
- * regroupement se lit à la hauteur plutôt qu'à l'ordre.
- *
- * La transformation vit sur le bouton, jamais sur le cube : celui-ci porte sa
- * rotation et sa culbute, et deux transformations sur le même élément se
- * chassent l'une l'autre.
+ * Le Yams se fête **quand les cinq dés tombent identiques** — c'était le moment
+ * raté (audit des règles, P2). Pas de voile sur l'écran : les dés, la table
+ * qui encaisse, un tampon sur le tapis.
  */
-.die-btn.is-reserved {
-  transform: translateY(-6px);
-  transition: transform 160ms ease-out;
+.die-btn.is-glowing .die-3d {
+  animation: die-glow 620ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
 }
 
-/*
- * L'empreinte et l'ombre, elles, restent sur le papier : elles sont la marque
- * du dé, pas le dé. Sans ce contre-déplacement, le creux du papier montait avec
- * le cube et la feuille paraissait se soulever avec lui.
- */
-.die-btn.is-reserved .die-slot {
-  transform: translateY(6px);
+.die-btn.is-glowing .die-face {
+  box-shadow:
+    inset 0 0 0 1px rgb(90 70 38 / 0.28),
+    inset 0 -7px 12px rgb(120 96 52 / 0.3),
+    inset 0 0 0 3px var(--or-lampe, #d9a441);
 }
 
-.die-btn.is-reserved .die-shadow {
-  transform: translate(-50%, 6px) scaleX(1.06);
-  opacity: 0.7;
-  transition: transform 160ms ease-out, opacity 160ms ease-out;
+@keyframes die-glow {
+  0% {
+    transform: translateY(-3px) scale(1);
+  }
+  35% {
+    transform: translateY(-9px) scale(1.07);
+  }
+  100% {
+    transform: translateY(-3px) scale(1);
+  }
+}
+
+.dice-table.combo-yams {
+  animation: yams-shake 200ms ease-in-out 1;
+}
+
+.dice-stamp {
+  position: absolute;
+  z-index: var(--z-diceStamp, 10);
+  left: 50%;
+  top: calc((100% - var(--rail)) / 2);
+  padding: 0.15em 0.55em;
+  border: 3px solid currentColor;
+  border-radius: 8px;
+  color: var(--or, #a8741a);
+  background: var(--paper-mine);
+  font-weight: 800;
+  font-size: clamp(1rem, calc(var(--die) * 0.34), 2.1rem);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-6deg);
+  box-shadow: var(--lift-2, 0 2px 6px rgb(0 0 0 / 0.2));
+  animation: stamp-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+
+.dice-table.combo-yams .dice-stamp {
+  font-size: clamp(1.4rem, calc(var(--die) * 0.5), 3rem);
+}
+
+@keyframes stamp-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-14deg) scale(1.8);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-6deg) scale(1);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .die-btn.is-reserved,
-  .die-btn.is-reserved .die-shadow {
-    transition: none;
+  .die-btn.is-leaving .die-3d,
+  .die-btn.is-leaving .die-shadow,
+  .die-btn.is-glowing .die-3d,
+  .dice-table.combo-yams,
+  .dice-stamp {
+    animation: none;
   }
 }

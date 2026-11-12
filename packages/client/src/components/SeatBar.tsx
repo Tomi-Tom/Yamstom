@@ -116,7 +116,7 @@ export function SeatBar({
                 className={`motif motif-${identity.motif} seat-mark grid shrink-0 place-items-center rounded-full font-bold`}
                 style={{ background: identity.color, color: identity.ink }}
               >
-                <span className="relative z-10">{identity.mark}</span>
+                <span className="relative z-(--z-mark)">{identity.mark}</span>
               </span>
 
               <span className="flex min-w-0 flex-col leading-tight">

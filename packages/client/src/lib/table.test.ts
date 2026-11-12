@@ -28,7 +28,7 @@ import {
   spinJitter,
   toggleFace,
   totalsOfSheet,
-  tumbleTurns,
+  seeded,
   turnClockPhrase,
   turnClockReason,
 } from './table.js';
@@ -219,7 +219,7 @@ describe('le cube', () => {
     for (const value of [1, 2, 3, 4, 5, 6]) {
       const placed = facePlacement(value);
       const spin = faceSpin(value);
-      expect(spin).toEqual({ x: -placed.x, y: -placed.y, z: -placed.z });
+      expect(spin).toEqual({ x: 0 - placed.x, y: 0 - placed.y, z: 0 - placed.z });
     }
   });
 
@@ -241,14 +241,14 @@ describe('le cube', () => {
     expect(facePlacement(Number.NaN)).toEqual(facePlacement(1));
   });
 
-  it('donne un travers discret et un culbutage franc, reproductibles', () => {
+  it('donne un travers discret et un tirage reproductibles', () => {
     for (let seed = 0; seed < 200; seed += 1) {
       expect(Math.abs(spinJitter(seed))).toBeLessThanOrEqual(9);
-      expect(tumbleTurns(seed)).toBeGreaterThanOrEqual(2);
-      expect(tumbleTurns(seed)).toBeLessThanOrEqual(3);
+      expect(seeded(seed)).toBeGreaterThanOrEqual(0);
+      expect(seeded(seed)).toBeLessThan(1);
     }
     expect(spinJitter(42)).toBe(spinJitter(42));
-    expect(tumbleTurns(42)).toBe(tumbleTurns(42));
+    expect(seeded(42)).toBe(seeded(42));
   });
 });
 

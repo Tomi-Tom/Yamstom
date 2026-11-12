@@ -118,7 +118,7 @@ export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JS
               className={`motif motif-${entry.identity.motif} grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-bold`}
               style={{ background: entry.identity.color, color: entry.identity.ink }}
             >
-              <span className="relative z-10">{entry.identity.mark}</span>
+              <span className="relative z-(--z-mark)">{entry.identity.mark}</span>
             </span>
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
               <span className="truncate text-sm font-bold" style={{ color: entry.identity.shade }}>

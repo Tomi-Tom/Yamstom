@@ -82,7 +82,7 @@ export function Lobby({ room }: { room: RoomView }) {
         initial={{ y: 16, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={SPRING.panel}
-        className="relative z-10 mx-auto flex w-[min(54rem,100%)] flex-col gap-4"
+        className="relative z-(--z-page) mx-auto flex w-[min(54rem,100%)] flex-col gap-4"
       >
         {/* --- L'en-tête de la feuille : le code, et comment le partager --- */}
         <header className="sheet flex flex-wrap items-center justify-between gap-3 p-4 sm:gap-4 sm:p-5">
@@ -334,7 +334,7 @@ function SeatRow({
         className={`motif motif-${identity.motif} grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold`}
         style={{ background: identity.color, color: identity.ink }}
       >
-        <span className="relative z-10">{identity.mark}</span>
+        <span className="relative z-(--z-mark)">{identity.mark}</span>
       </span>
 
       <span className="flex min-w-0 flex-1 flex-col">

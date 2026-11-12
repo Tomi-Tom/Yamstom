@@ -16,11 +16,13 @@
  */
 
 import {
+  DICE_PACE,
+  EVENT_HOLD,
   FACE_OF,
   isUpperSlot,
+  YAMS_SCORED_MS,
   SLOTS,
   TEMPS_PAR_TOUR,
-  type GameEvent,
   type RoomOptions,
   type Slot,
 } from '@yamstom/engine';
@@ -45,20 +47,43 @@ export const SPRING = {
   toggle: { type: 'spring', stiffness: 700, damping: 34 },
 } satisfies Record<string, Transition>;
 
-/**
- * Culbutage d'un dé, en millisecondes. Plafond dur.
- *
- * Cinq dés × jusqu'à trois lancers × six joueurs, c'est jusqu'à 234 jets par
- * partie. À 1,16 s pièce — la durée d'une simulation physique — cela ferait
- * quatre minutes et demie passées à regarder rouler. À 450 ms, une minute et
- * quarante secondes, réparties en éclats de moins d'une demi-seconde. Le dé
- * doit rester coupable au clic : un joueur pressé n'a pas à subir la mise en
- * scène de son propre lancer.
+/*
+ * Le tempo vient du moteur (`@yamstom/engine`, `pacing.ts`) : le serveur fait
+ * attendre ses robots exactement le temps que le client met à montrer chaque
+ * évènement. Deux horloges qui vivaient chacune de leur côté laissaient un
+ * robot relancer pendant que ses dés roulaient encore à l'écran. Les noms
+ * ci-dessous ne sont que des alias lisibles ; aucune durée de file n'est
+ * écrite ici.
  */
-export const TUMBLE_MS = 450;
 
-/** Décalage entre deux dés d'un même jet : ils ne tombent pas comme un bloc. */
-export const TUMBLE_STAGGER_MS = 45;
+/** Le vol du premier dé posé, en millisecondes (500). */
+export const TUMBLE_MS = DICE_PACE.tumble;
+
+/** Écart entre deux dés d'un même jet (65 ms) : ils se posent l'un après l'autre. */
+export const TUMBLE_STAGGER_MS = DICE_PACE.stagger;
+
+/** Ce que l'adversaire met de côté, montré seul avant sa relance (280 ms). */
+export const KEEP_PREVIEW_MS = DICE_PACE.keep;
+
+/** Un Yams inscrit : la ligne de la grille s'allume, et le tour suivant attend. */
+export const YAMS_MS = YAMS_SCORED_MS;
+
+/**
+ * Gestes purement visuels, logés **dans** les temps du moteur.
+ *
+ * Le ramassage avant une relance : les dés à relancer quittent leur case et
+ * montent vers le gobelet. C'est ce qui couvre l'aller-retour réseau — le dé
+ * part au clic, le serveur répond pendant qu'il est en l'air. Chez un
+ * adversaire, il se joue pendant le battement de garde.
+ */
+export const SCOOP_MS = 170;
+
+/**
+ * Les dés d'un tour fini glissent hors du tapis, pendant le passage de main
+ * (350 ms côté moteur). Sans ce geste, la scène affichait le nom du suivant
+ * au-dessus des dés du précédent (audit de la table, § 1.7).
+ */
+export const SWEEP_MS = 220;
 
 /** Le chiffre qui s'inscrit dans une case. */
 export const INK_MS = 250;
@@ -67,41 +92,64 @@ export const INK_MS = 250;
 export const TOTAL_ROLL_MS = 300;
 
 /** Le franchissement des 63 : le bonus supérieur tombe (R58). */
-export const BONUS_MS = 900;
-
-/** Un Yams. Le seul évènement du jeu qui a droit au plein écran. */
-export const YAMS_MS = 1100;
-
-/**
- * Temps de lecture de chaque évènement du moteur, en millisecondes.
- *
- * La table est exhaustive par construction : ajouter un évènement au moteur
- * cesse de compiler tant qu'on ne lui a pas donné son temps de pose.
- *
- * `turn-started` est volontairement au plancher : le passage de main ne
- * s'anime pas. C'est un changement d'état, pas un évènement ; le mettre en
- * scène soixante-dix-huit fois dans une partie coûterait une minute entière
- * pour une information que la couleur du siège actif donne déjà.
- */
-export const HOLD: Record<GameEvent['type'], number> = {
-  /** Le tour change de main. Le strict minimum pour que l'annonce se lise. */
-  'turn-started': 140,
-  /** Les dés roulent. Exactement le culbutage : pas de phase de lecture en grand. */
-  'dice-rolled': TUMBLE_MS,
-  /** Un chiffre s'inscrit. On laisse l'encre sécher, et c'est tout. */
-  'slot-scored': INK_MS + 170,
-  /** Les 63 franchis : la règle la plus mal comprise du Yams mérite sa seconde. */
-  'bonus-earned': BONUS_MS,
-  /** Un Yams supplémentaire : cent points. */
-  'yams-bonus': YAMS_MS,
-  /** Un tour joué d'office : il faut le temps de comprendre ce qui s'est passé. */
-  'turn-passed': 900,
-  /** Fin de partie : on tient l'écran avant le classement. */
-  'game-over': 1600,
-};
+export const BONUS_MS = EVENT_HOLD['bonus-earned'];
 
 /** Durée de vie d'un message éphémère, en millisecondes. */
 export const NOTICE_MS = 3600;
+
+/* ------------------------------------------------------------------ */
+/* Les calques                                                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Les hauteurs de l'écran, en une seule table.
+ *
+ * Aucune feuille de style ni aucun composant n'écrit un nombre en dur : ils
+ * lisent `--z-<calque>` (publié par `applyZTokens`) ou `Z.<calque>`. Deux
+ * familles cohabitent : les calques de la page, et ceux du tapis — ces derniers
+ * vivent dans le contexte d'empilement de la scène des dés, et ne se comparent
+ * qu'entre eux.
+ */
+export const Z = {
+  /** Ce qui est imprimé dans une pastille de siège : l'initiale sur son motif. */
+  mark: 1,
+  /** Le contenu de la page, au-dessus du feutre et de sa lampe. */
+  page: 10,
+  /** Grille : la colonne des noms de case et ma colonne épinglée. */
+  gridSticky: 20,
+  /** Grille : les en-têtes de colonne, collants en haut. */
+  gridHead: 30,
+  /** Grille : le coin « Case », au-dessus des deux précédents. */
+  gridCorner: 40,
+  /** Tapis : un dé posé dans sa case. */
+  dieRest: 1,
+  /** Tapis : un dé gardé, rangé sur le bord. */
+  dieKept: 2,
+  /** Tapis : un dé en l'air ; plus il est haut, plus il passe dessus (jusqu'à +5). */
+  dieAir: 3,
+  /** Tapis : le tampon d'une belle main, au-dessus des dés. */
+  diceStamp: 10,
+  /** La bulle d'aide d'une case. */
+  tip: 60,
+  /** Messages éphémères. */
+  toast: 100,
+  /** Annonces de la file. */
+  announce: 110,
+  /** État de la connexion : rien ne passe dessus. */
+  system: 120,
+} as const;
+
+export type ZLayer = keyof typeof Z;
+
+/** Le nom CSS d'un calque : `--z-dieKept` pour `Z.dieKept`. */
+export const zVar = (layer: ZLayer): string => `--z-${layer}`;
+
+/** Publie la table sur l'élément racine : la feuille de style lit `var(--z-…)`. */
+export function applyZTokens(root: HTMLElement = document.documentElement): void {
+  for (const [layer, value] of Object.entries(Z)) {
+    root.style.setProperty(zVar(layer as ZLayer), String(value));
+  }
+}
 
 /** Durée de vie d'une bannière d'annonce. */
 export const ANNOUNCEMENT_MS = 2200;

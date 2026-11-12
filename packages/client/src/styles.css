@@ -837,7 +837,7 @@ button:not(:disabled) {
 
 .tip {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-tip);
   padding: 0.7rem 0.8rem;
   border-radius: 10px;
   background: var(--color-paper-50);

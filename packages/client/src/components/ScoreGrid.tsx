@@ -96,6 +96,14 @@ export interface ScoreGridProps {
   armed: Slot | null;
   /** L'affichage n'a pas rattrapé le serveur. */
   frozen: boolean;
+  /**
+   * Les dés roulent encore : l'aperçu attend qu'ils se posent.
+   *
+   * Il arrivait avec le jet, et affichait « 50 » en Yams pendant que les dés
+   * tournaient : le seul suspense du jeu était tué, et l'œil lisait la grille
+   * au lieu des dés (audit des règles, P2).
+   */
+  hidePreview?: boolean;
   /** La case que la file vient d'écrire, pour l'animation d'encre. */
   inked: { seat: number; slot: Slot; id: number } | null;
   /** La ligne à faire briller pendant qu'un évènement est fêté. `null` le reste du temps. */
@@ -130,7 +138,7 @@ export interface ScoreGridProps {
  */
 const NAME_WIDTH = '7.5rem';
 
-const NAME_COL = 'sticky left-0 z-20';
+const NAME_COL = 'sticky left-0 z-(--z-gridSticky)';
 const HEAD_ROW = 'sticky top-0';
 
 export function ScoreGrid({
@@ -140,6 +148,7 @@ export function ScoreGrid({
   shownSheets,
   armed,
   frozen,
+  hidePreview = false,
   inked,
   celebratingSlot,
   pinMine,
@@ -212,7 +221,7 @@ export function ScoreGrid({
             value={column.sheet[slot]}
             // L'aperçu se lit dans la colonne de celui qui a la main, jamais
             // dans la mienne : ce sont ses dés et ses cases libres.
-            preview={column.seat === game.previewSeat ? game.preview[slot] : undefined}
+            preview={column.seat === game.previewSeat && !hidePreview ? game.preview[slot] : undefined}
             mine={column.mine}
             writable={column.mine && game.myTurn && writable.has(slot)}
             armed={column.mine && armed === slot}
@@ -265,7 +274,7 @@ export function ScoreGrid({
       {columns.map((column) => (
         <td
           key={column.seat}
-          className={`text-center${pinMine && column.mine ? ' sticky left-[7.5rem] right-0 z-20' : ''}`}
+          className={`text-center${pinMine && column.mine ? ' sticky left-[7.5rem] right-0 z-(--z-gridSticky)' : ''}`}
           style={{
             background: column.mine ? 'var(--paper-mine)' : 'var(--paper-other)',
             boxShadow: pinMine && column.mine ? PIN_SHADOW : undefined,
@@ -313,7 +322,7 @@ export function ScoreGrid({
           <tr>
             <th
               scope="col"
-              className={`${HEAD_ROW} ${NAME_COL} z-40 border-b py-2 pr-2 pl-3 text-left text-[11px] font-bold tracking-[0.1em] uppercase`}
+              className={`${HEAD_ROW} ${NAME_COL} z-(--z-gridCorner) border-b py-2 pr-2 pl-3 text-left text-[11px] font-bold tracking-[0.1em] uppercase`}
               style={{
                 borderColor: 'var(--rule-firm)',
                 background: 'var(--paper-other)',
@@ -330,7 +339,7 @@ export function ScoreGrid({
                 <th
                   key={column.seat}
                   scope="col"
-                  className={`${HEAD_ROW} border-b px-1 py-1.5${pinMine && column.mine ? ' sticky left-[7.5rem] right-0 z-40' : ' z-30'}`}
+                  className={`${HEAD_ROW} border-b px-1 py-1.5${pinMine && column.mine ? ' sticky left-[7.5rem] right-0 z-(--z-gridCorner)' : ' z-(--z-gridHead)'}`}
                   style={{
                     borderColor: 'var(--rule-firm)',
                     background: column.mine ? 'var(--paper-mine)' : 'var(--paper-other)',
@@ -352,7 +361,7 @@ export function ScoreGrid({
                         outlineOffset: '1px',
                       }}
                     >
-                      <span className="relative z-10">{column.identity.mark}</span>
+                      <span className="relative z-(--z-mark)">{column.identity.mark}</span>
                     </span>
                     <span
                       className="max-w-[5.5rem] truncate text-[11px] font-bold"

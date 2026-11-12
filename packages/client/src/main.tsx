@@ -4,8 +4,12 @@ import { createRoot } from 'react-dom/client';
 
 import '@tombp/arcade/arcade.css';
 
+import { applyZTokens } from './anim/tokens.js';
 import { App } from './App.js';
 import './styles.css';
+
+// Les calques de l'écran : une seule table (`Z`), publiée en variables CSS.
+applyZTokens();
 
 const container = document.getElementById('root');
 if (container === null) {

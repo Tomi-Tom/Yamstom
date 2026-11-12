@@ -22,6 +22,7 @@ import {
   FACE_OF,
   UPPER_BONUS_THRESHOLD,
   UPPER_SLOTS,
+  type Combo,
   type GameEvent,
   type GameView,
   type RoomView,
@@ -96,6 +97,24 @@ interface StoreState {
   rollId: number;
   /** Les grilles telles qu'elles sont écrites à l'écran, par siège. */
   shownSheets: Sheet[];
+  /**
+   * Le dernier jet dont **tous** les dés se sont posés.
+   *
+   * Tant qu'il est en retard sur `rollId`, le résultat ne se lit nulle part :
+   * ni l'aperçu de la grille, ni les compteurs de face, ni la fête d'une belle
+   * main. Ce sont les dés eux-mêmes qui le font avancer, à l'arrêt du dernier
+   * (et la table, au pire, à l'échéance que le moteur donne).
+   */
+  settledRollId: number;
+  /** Numéro du lancer montré (1 à 4), qui suit les dés et non le serveur. */
+  shownRolls: number;
+  /**
+   * Un adversaire montre sa garde avant de relancer : ses dés libres montent
+   * déjà vers le gobelet. Faux dès que le jet part.
+   */
+  staging: boolean;
+  /** Le jet en cours de pose : quand il se pose, et ce qu'il y aura à fêter. */
+  landing: { rollId: number; landsAtMs: number; combo: Combo | null; celebrateMs: number } | null;
 
   beat: BeatView | null;
   /** Vrai tant que l'affichage n'a pas rattrapé le serveur : on neutralise les actions. */
@@ -136,6 +155,8 @@ interface StoreState {
   dismissAnnouncement: (id: number) => void;
   applyState: (payload: SyncPayload) => void;
   playBeat: (beat: Beat) => void;
+  /** Les dés du jet `rollId` sont tous posés. */
+  settleDice: (rollId: number) => void;
   reset: () => void;
 }
 
@@ -180,6 +201,10 @@ export const useStore = create<StoreState>((set) => ({
   rollingSeat: null,
   rollId: 0,
   shownSheets: [],
+  settledRollId: 0,
+  shownRolls: 0,
+  staging: false,
+  landing: null,
 
   beat: null,
   syncing: false,
@@ -249,12 +274,29 @@ export const useStore = create<StoreState>((set) => ({
         return {
           shownDice: game === null ? [] : [...game.dice],
           shownSheets: game === null ? [] : game.players.map((player) => ({ ...player.sheet })),
-          rollingSeat: game === null || game.dice.length === 0 ? null : state.rollingSeat,
+          // La couleur de la scène suit la main : celle du jet montré s'il y en
+          // a un, sinon celle de qui a le gobelet.
+          rollingSeat: game === null ? null : game.dice.length === 0 ? game.current : state.rollingSeat,
+          shownRolls: game === null ? 0 : game.rolls,
+          staging: false,
           beat: null,
         };
       }
 
       const { reveal } = beat;
+
+      // La garde d'un adversaire : seul le masque change, aucun dé ne roule
+      // encore, et rien ne s'annonce — le jet qui suit le fera.
+      if (beat.stage === 'garde') {
+        return {
+          shownKept: reveal.kept ?? state.shownKept,
+          rollingSeat: reveal.rolling ?? state.rollingSeat,
+          staging: true,
+        };
+      }
+
+      const rolls = reveal.dice !== null && reveal.dice.length > 0;
+      const nextRollId = rolls ? state.rollId + 1 : state.rollId;
       const shownSheets = reveal.scored === null ? state.shownSheets : [...state.shownSheets];
       if (reveal.scored !== null) {
         const { seat, slot, points } = reveal.scored;
@@ -267,7 +309,20 @@ export const useStore = create<StoreState>((set) => ({
         shownDice: reveal.dice === null ? state.shownDice : reveal.dice,
         shownKept: reveal.kept === null ? state.shownKept : reveal.kept,
         rollingSeat: reveal.rolling === null ? state.rollingSeat : reveal.rolling,
-        rollId: reveal.dice === null ? state.rollId : state.rollId + 1,
+        rollId: nextRollId,
+        // Un tapis vidé (passage de main) n'a rien à poser : il est « posé ».
+        settledRollId: reveal.dice !== null && !rolls ? nextRollId : state.settledRollId,
+        shownRolls:
+          beat.event.type === 'dice-rolled'
+            ? beat.event.rollIndex
+            : beat.event.type === 'turn-started'
+              ? 0
+              : state.shownRolls,
+        staging: false,
+        landing:
+          rolls && beat.landing !== undefined
+            ? { rollId: nextRollId, ...beat.landing }
+            : state.landing,
         shownSheets,
         beat: { id: nextId(), event: beat.event },
         announcements:
@@ -287,6 +342,9 @@ export const useStore = create<StoreState>((set) => ({
       };
     }),
 
+  settleDice: (rollId) =>
+    set((state) => (rollId <= state.settledRollId || rollId > state.rollId ? state : { settledRollId: rollId })),
+
   reset: () =>
     set({
       room: null,
@@ -296,6 +354,11 @@ export const useStore = create<StoreState>((set) => ({
       shownKept: [...NO_KEEP],
       rollingSeat: null,
       shownSheets: [],
+      settledRollId: 0,
+      rollId: 0,
+      shownRolls: 0,
+      staging: false,
+      landing: null,
       beat: null,
       syncing: false,
       firstRollStuck: false,

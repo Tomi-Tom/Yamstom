@@ -83,7 +83,7 @@ describe('<Table /> — le bureau', () => {
     expect(document.querySelector('.seat-halo')).toBeInTheDocument();
   });
 
-  it('un Yams secoue la scène', () => {
+  it('un Yams inscrit allume sa ligne, sans voiler la table', () => {
     const { room } = seed(2);
     useStore.setState({
       beat: {
@@ -93,6 +93,8 @@ describe('<Table /> — le bureau', () => {
     });
     render(<Table room={room} />);
 
-    expect(document.querySelector('.yams-shake')).toBeInTheDocument();
+    // La ligne Yams s'allume ; aucun voile plein écran ne cache la grille.
+    expect(document.querySelector('.row-celebre')).toBeInTheDocument();
+    expect(document.querySelector('.fixed.inset-0')).not.toBeInTheDocument();
   });
 });

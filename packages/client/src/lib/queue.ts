@@ -20,9 +20,15 @@
  * fin de partie — et laisse filer tout le reste.
  */
 
-import { DICE_COUNT, type GameEvent, type Slot, type SyncPayload } from '@yamstom/engine';
-
-import { HOLD, TUMBLE_STAGGER_MS } from '../anim/tokens.js';
+import {
+  eventHold,
+  rollReveal,
+  type Combo,
+  type GameEvent,
+  type Slot,
+  type SyncPayload,
+  THROW_MS,
+} from '@yamstom/engine';
 
 /**
  * Ce qui devient visible à ce battement.
@@ -57,6 +63,18 @@ export interface Beat {
   event: GameEvent | null;
   reveal: Reveal;
   hold: number;
+  /**
+   * Le battement de garde d'un adversaire : ses dés gardés se rangent, les
+   * autres montent vers le gobelet, rien n'est encore tiré. Il porte
+   * l'évènement du jet à venir, mais ne l'annonce pas.
+   */
+  stage?: 'garde';
+  /**
+   * Pour un jet : quand le dernier dé se pose (depuis le début du battement), et
+   * la belle main à fêter ensuite. C'est `rollReveal` du moteur, la même
+   * horloge que celle qui fait attendre les robots.
+   */
+  landing?: { landsAtMs: number; combo: Combo | null; celebrateMs: number };
 }
 
 /** Arrondi commun : un battement dure au moins un souffle, jamais zéro. */
@@ -74,16 +92,26 @@ function scaled(ms: number, tempo: number): number {
  */
 export function expand(payload: SyncPayload, tempo = 1): Beat[] {
   const beats: Beat[] = [];
+  // Le siège qui regarde : son propre jet n'a pas de battement de garde.
+  const watcher = payload.game?.seat;
 
   for (const event of payload.events) {
-    const hold = HOLD[event.type];
+    const hold = eventHold(event, watcher);
     switch (event.type) {
-      case 'dice-rolled':
-        // Les cinq dés partent décalés de quelques dizaines de millisecondes :
-        // ils tombent en éventail, pas comme un bloc. On ne fait pas attendre
-        // le joueur jusqu'à la pose du dernier — la valeur est déjà lisible
-        // avant, et rendre la main plus tôt est ce qui tient le tour sous les
-        // dix secondes.
+      case 'dice-rolled': {
+        // La garde d'un adversaire se montre seule, avant le jet (moteur :
+        // `rollReveal`, qui la compte dans `landsAtMs`). Le reste du temps est
+        // celui des dés : le dernier se pose, puis la belle main se fête.
+        const reveal = rollReveal(event, watcher);
+        const keep = reveal.landsAtMs - THROW_MS;
+        if (keep > 0) {
+          beats.push({
+            event,
+            stage: 'garde',
+            reveal: { dice: null, kept: [...event.kept], rolling: event.seat, scored: null },
+            hold: scaled(keep, tempo),
+          });
+        }
         beats.push({
           event,
           reveal: {
@@ -92,14 +120,20 @@ export function expand(payload: SyncPayload, tempo = 1): Beat[] {
             rolling: event.seat,
             scored: null,
           },
-          hold: scaled(hold, tempo),
+          hold: scaled(hold - keep, tempo),
+          landing: {
+            landsAtMs: scaled(reveal.landsAtMs - keep, tempo),
+            combo: reveal.combo,
+            celebrateMs: scaled(reveal.celebrateMs, tempo),
+          },
         });
         break;
+      }
 
       case 'slot-scored':
         // L'inscription : le seul battement qui écrit dans une grille. Les dés
         // restent posés jusqu'à la clôture, pour qu'on voie d'où vient le
-        // chiffre.
+        // chiffre. Un Yams inscrit tient sa fête jusqu'au bout (moteur).
         beats.push({
           event,
           reveal: {
@@ -112,10 +146,18 @@ export function expand(payload: SyncPayload, tempo = 1): Beat[] {
         });
         break;
 
-      // Ceux-là ne changent rien à la table : ils portent une annonce, et c'est
-      // tout leur rôle. `turn-started` est au plancher — le passage de main ne
-      // se met pas en scène soixante-dix-huit fois par partie.
+      // Le passage de main vide le tapis : les dés du tour fini en sortent, la
+      // couleur du suivant s'installe. La scène ne dit plus « Ginette » au-dessus
+      // des dés de Tom (audit de la table, § 1.7).
       case 'turn-started':
+        beats.push({
+          event,
+          reveal: { dice: [], kept: [false, false, false, false, false], rolling: event.seat, scored: null },
+          hold: scaled(hold, tempo),
+        });
+        break;
+
+      // Ceux-là ne changent rien à la table : ils portent une annonce.
       case 'bonus-earned':
       case 'yams-bonus':
       case 'turn-passed':
@@ -128,15 +170,6 @@ export function expand(payload: SyncPayload, tempo = 1): Beat[] {
   beats.push({ event: null, reveal: NOTHING, hold: 0 });
   return beats;
 }
-
-/**
- * Durée totale d'un jet à l'écran, décalage des cinq dés compris.
- *
- * Exposée pour que la scène de dés et la file parlent du même minutage : la
- * file rend la main au bout du culbutage d'un dé, la scène a besoin de savoir
- * quand le dernier se pose.
- */
-export const THROW_MS = HOLD['dice-rolled'] + (DICE_COUNT - 1) * TUMBLE_STAGGER_MS;
 
 /** Ce que la file pilote. Injecté pour rester testable hors de React. */
 export interface SyncSink {

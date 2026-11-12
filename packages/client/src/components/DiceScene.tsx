@@ -29,11 +29,12 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 
 import { DICE_COUNT } from '@yamstom/engine';
-import type { GameView } from '@yamstom/engine';
+import type { Combo, GameView } from '@yamstom/engine';
+
+import { THROW_MS } from '@yamstom/engine';
 
 import { seatOf } from '../anim/tokens.js';
 import { manualFirstRoll, roll } from '../lib/actions.js';
-import { THROW_MS } from '../lib/queue.js';
 import { mettreEnReserve, poserDe, secouerGobelet } from '../audio/bruitages.js';
 import { useStore } from '../lib/store.js';
 import { padKeep, rerollCount, rollLabel, toggleFace } from '../lib/table.js';
@@ -41,6 +42,26 @@ import { Die } from './Die.js';
 import { FaceCounters } from './FaceCounters.js';
 
 const POSITIONS: readonly number[] = Array.from({ length: DICE_COUNT }, (_, index) => index);
+
+/** Le mot posé sur le tapis quand une belle main tombe. Petite suite et brelan n'en ont pas. */
+const COMBO_STAMP: Partial<Record<Combo, string>> = {
+  yams: 'Yams !',
+  grandeSuite: 'Grande suite',
+  carre: 'Carré',
+  full: 'Full',
+};
+
+/**
+ * Les dés qui font la belle main : tous pour un Yams, une suite ou un full,
+ * les quatre identiques pour un carré.
+ */
+export function comboDice(dice: readonly number[], combo: Combo): boolean[] {
+  if (combo !== 'carre') return dice.map(() => true);
+  const counts = new Map<number, number>();
+  for (const die of dice) counts.set(die, (counts.get(die) ?? 0) + 1);
+  const face = [...counts.entries()].find(([, count]) => count >= 4)?.[0];
+  return dice.map((die) => die === face);
+}
 
 /**
  * Garde-fou du culbutage optimiste.
@@ -51,6 +72,7 @@ const POSITIONS: readonly number[] = Array.from({ length: DICE_COUNT }, (_, inde
  * ancienne valeur qu'une scène qui tourne dans le vide.
  */
 const SPIN_GIVE_UP_MS = THROW_MS + 1600;
+// (Le dé lui-même tourne jusqu'à `SPIN_HOLD_MS`, un peu plus longtemps.)
 
 export interface DiceSceneProps {
   game: GameView;
@@ -72,6 +94,11 @@ export function DiceScene({
   const shownKept = useStore((state) => state.shownKept);
   const rollingSeat = useStore((state) => state.rollingSeat);
   const rollId = useStore((state) => state.rollId);
+  const settledRollId = useStore((state) => state.settledRollId);
+  const shownRolls = useStore((state) => state.shownRolls);
+  const staging = useStore((state) => state.staging);
+  const landing = useStore((state) => state.landing);
+  const settled = settledRollId >= rollId;
   const syncing = useStore((state) => state.syncing);
   const firstRollStuck = useStore((state) => state.firstRollStuck);
   const numerals = useStore((state) => state.diceNumerals);
@@ -115,6 +142,20 @@ export function DiceScene({
     setKeep(padKeep([]));
   }, [game.turn, game.current]);
 
+  /*
+    Les dés disent eux-mêmes quand ils se sont posés. Le jet n'est lu — aperçu,
+    compteurs, fête — qu'une fois le dernier arrêté : avant, l'œil lisait la
+    grille au lieu des dés (audit des règles, P2).
+  */
+  const landed = useRef<{ rollId: number; dice: Set<number> }>({ rollId: -1, dice: new Set() });
+  const onSettled = useCallback((index: number, id: number) => {
+    const state = useStore.getState();
+    if (id !== state.rollId) return;
+    if (landed.current.rollId !== id) landed.current = { rollId: id, dice: new Set() };
+    landed.current.dice.add(index);
+    if (landed.current.dice.size >= DICE_COUNT) state.settleDice(id);
+  }, []);
+
   useEffect(() => {
     if (!spinning) return;
     const timer = setTimeout(() => setSpinning(false), SPIN_GIVE_UP_MS);
@@ -122,12 +163,32 @@ export function DiceScene({
   }, [spinning]);
 
   const onTable = shownDice.length === DICE_COUNT;
-  const started = game.rolls > 0;
+  const started = shownRolls > 0;
   const mulliganOffer = game.options.mulligan && game.rollsLeft === 0 && mulliganLeft;
 
   /** La garde n'existe que pendant notre tour, entre le premier et le dernier lancer. */
   const guardOpen =
-    game.myTurn && !game.over && onTable && !syncing && (game.rollsLeft > 0 || mulliganOffer);
+    game.myTurn &&
+    !game.over &&
+    onTable &&
+    !syncing &&
+    settled &&
+    (game.rollsLeft > 0 || mulliganOffer);
+
+  // Ce qu'on voit gardé : mon masque local pendant mon tour, celui du moteur
+  // pendant le tour d'un autre (qui se montre avant sa relance).
+  const shownKeep = game.myTurn ? keep : padKeep(shownKept);
+
+  /** La belle main du jet posé, fêtée le temps que le moteur lui donne. */
+  const [festive, setFestive] = useState<number | null>(null);
+  useEffect(() => {
+    if (!settled || landing === null || landing.rollId !== rollId) return;
+    if (landing.combo === null || landing.celebrateMs <= 0) return;
+    setFestive(rollId);
+    const timer = setTimeout(() => setFestive(null), landing.celebrateMs + 500);
+    return () => clearTimeout(timer);
+  }, [settled, landing, rollId]);
+  const combo = festive !== null && festive === rollId && landing !== null ? landing.combo : null;
 
   const reroll = rerollCount(shownDice, keep);
   const canRoll = guardOpen && reroll > 0;
@@ -188,6 +249,7 @@ export function DiceScene({
   }, [game.rolls, game.myTurn]);
 
   const identity = seatOf(rollingSeat ?? game.current);
+  const glowing = combo === null ? null : comboDice(shownDice, combo);
 
   return (
     <section
@@ -204,7 +266,7 @@ export function DiceScene({
             className={`motif motif-${identity.motif} grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold`}
             style={{ background: identity.color, color: identity.ink }}
           >
-            <span className="relative z-10">{identity.mark}</span>
+            <span className="relative z-(--z-mark)">{identity.mark}</span>
           </span>
           <span style={{ color: identity.shade }}>
             {game.myTurn ? 'À vous' : activeName}
@@ -213,34 +275,44 @@ export function DiceScene({
         <span className="tnum text-[11px] font-semibold" style={{ color: 'var(--ink-lo)' }}>
           {!started
             ? 'Gobelet en main'
-            : game.rolls > 3
+            : shownRolls > 3
               ? 'Quatrième lancer'
-              : `Lancer ${String(game.rolls)} sur 3`}
+              : `Lancer ${String(shownRolls)} sur 3`}
         </span>
       </header>
 
       {/* Les cinq positions, dans un ordre qui ne bouge jamais de la partie (R23). */}
-      <div data-testid="tapis-des" className="dice-table flex flex-wrap items-center justify-center">
+      <div
+        data-testid="tapis-des"
+        className={`dice-table${combo === null ? '' : ` is-festive combo-${combo}`}`}
+      >
         {POSITIONS.map((index) => (
           <Die
             key={index}
             index={index}
             value={shownDice[index] ?? null}
-            kept={keep[index] === true}
+            kept={shownKeep[index] === true}
             interactive={guardOpen}
-            spinning={spinning && keep[index] !== true}
+            spinning={(game.myTurn ? spinning : staging) && shownKeep[index] !== true}
             rollId={rollId}
             rolled={shownKept[index] !== true}
             numerals={numerals}
-            keepInk={seatOf(rollingSeat ?? game.current).shade}
+            keepInk={identity.shade}
             onToggle={toggleDie}
+            onSettled={onSettled}
+            glowing={glowing?.[index] === true}
           />
         ))}
+        {combo !== null && COMBO_STAMP[combo] !== undefined && (
+          <span key={rollId} className="dice-stamp" aria-hidden="true">
+            {COMBO_STAMP[combo]}
+          </span>
+        )}
       </div>
 
       <FaceCounters
-        dice={shownDice}
-        keep={keep}
+        dice={settled ? shownDice : []}
+        keep={shownKeep}
         interactive={guardOpen}
         onToggleFace={onToggleFace}
       />
@@ -298,12 +370,16 @@ function ActionBar({
   onFirstRoll: () => void;
 }): JSX.Element {
   if (!game.myTurn) {
+    // L'aperçu se lit dans la colonne de celui qui a la main (`previewSeat`),
+    // pas dans la mienne : la phrase disait le contraire (audit, § 6).
     return (
       <p className="text-center text-sm" style={{ color: 'var(--ink-mid)' }}>
-        {activeName} joue.{' '}
-        <span style={{ color: 'var(--ink-lo)' }}>
-          Sa main est déjà chiffrée dans votre colonne.
-        </span>
+        {game.rolls === 0 ? `${activeName} prend le gobelet.` : `${activeName} joue.`}{' '}
+        {game.rolls > 0 && (
+          <span style={{ color: 'var(--ink-lo)' }}>
+            Ce que sa main donnerait s’écrit en pâle dans sa colonne.
+          </span>
+        )}
       </p>
     );
   }

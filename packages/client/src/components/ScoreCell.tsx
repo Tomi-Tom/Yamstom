@@ -235,7 +235,7 @@ export function ScoreCell({
 
   return (
     <td
-      className={`border-b p-0 text-center${pinned ? ' sticky left-[7.5rem] right-0 z-20' : ''}`}
+      className={`border-b p-0 text-center${pinned ? ' sticky left-[7.5rem] right-0 z-(--z-gridSticky)' : ''}`}
       style={{
         borderColor: 'var(--rule)',
         background: surface,

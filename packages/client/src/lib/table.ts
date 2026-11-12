@@ -439,11 +439,13 @@ export function facePlacement(value: number): FaceSpin {
  */
 export function faceSpin(value: number): FaceSpin {
   const placed = facePlacement(value);
-  return { x: -placed.x, y: -placed.y, z: -placed.z };
+  // `0 - x` plutôt que `-x` : un zéro négatif ne change rien au cube, mais il
+  // rend deux poses identiques inégales aux yeux d'une comparaison stricte.
+  return { x: 0 - placed.x, y: 0 - placed.y, z: 0 - placed.z };
 }
 
 /** Brassage entier reproductible : deux rendus du même jet se ressemblent. */
-function hash(seed: number): number {
+export function hash(seed: number): number {
   let value = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b);
   value = Math.imul(value ^ (value >>> 13), 0xc2b2ae35);
   return (value ^ (value >>> 16)) >>> 0;
@@ -461,9 +463,9 @@ export function spinJitter(seed: number): number {
   return (hash(seed) % 19) - 9;
 }
 
-/** Nombre de tours complets du culbutage. Un jet mou n'est pas un jet. */
-export function tumbleTurns(seed: number): number {
-  return 2 + ((hash(seed + 7) >>> 4) % 2);
+/** Un réel reproductible dans [0, 1), tiré de la graine. */
+export function seeded(seed: number): number {
+  return hash(seed) / 4294967296;
 }
 
 /**

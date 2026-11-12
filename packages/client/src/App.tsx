@@ -147,7 +147,7 @@ export function App() {
       <Notices />
 
       {over && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-4 z-100 flex justify-center">
+        <div className="pointer-events-none fixed inset-x-0 bottom-4 z-(--z-toast) flex justify-center">
           <div className="pointer-events-auto anim-rise">
             <LienArcade id={ARCADE_ID} />
           </div>
@@ -162,7 +162,7 @@ export function App() {
             exit={{ y: -30 }}
             transition={SPRING.panel}
             aria-hidden="true"
-            className="fixed inset-x-0 top-0 z-120 py-1.5 text-center font-mono text-xs font-bold"
+            className="fixed inset-x-0 top-0 z-(--z-system) py-1.5 text-center font-mono text-xs font-bold"
             style={{ background: 'var(--crayon)', color: '#fdf3ec' }}
           >
             Liaison perdue — reconnexion en cours…
@@ -201,7 +201,7 @@ function Notices() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 bottom-4 z-110 flex flex-col items-center gap-2 px-4"
+      className="pointer-events-none fixed inset-x-0 bottom-4 z-(--z-announce) flex flex-col items-center gap-2 px-4"
     >
       <AnimatePresence initial={false}>
         {notices.map((notice) => (
@@ -246,7 +246,7 @@ function Announcements() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-4 z-110 flex flex-col items-center gap-2 px-4"
+      className="pointer-events-none fixed inset-x-0 top-4 z-(--z-announce) flex flex-col items-center gap-2 px-4"
     >
       <AnimatePresence initial={false}>
         {announcements.map((announcement) => (
@@ -299,7 +299,7 @@ function AnnouncementCard({
           className={`motif motif-${identity.motif} grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold`}
           style={{ background: identity.color, color: identity.ink }}
         >
-          <span className="relative z-10">{identity.mark}</span>
+          <span className="relative z-(--z-mark)">{identity.mark}</span>
         </span>
       )}
       <span className="text-sm font-bold" style={{ color: accent }}>

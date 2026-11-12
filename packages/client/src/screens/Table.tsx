@@ -27,7 +27,6 @@
  */
 
 import { BoutonSon } from '@tombp/arcade';
-import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useState, type JSX } from 'react';
 
 import {
@@ -38,7 +37,7 @@ import {
   type Slot,
 } from '@yamstom/engine';
 
-import { OPTION_LIST, seatOf, SPRING, YAMS_MS } from '../anim/tokens.js';
+import { OPTION_LIST, seatOf, YAMS_MS } from '../anim/tokens.js';
 import { ecrire, rayer, sonnerFin } from '../audio/bruitages.js';
 import { BonusGauge } from '../components/BonusGauge.js';
 import { ThemeToggle } from '../components/ThemeToggle.js';
@@ -73,6 +72,23 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
   const syncing = useStore((state) => state.syncing);
   const clockOffset = useStore((state) => state.clockOffset);
   const playerId = useStore((state) => state.playerId);
+  const rollId = useStore((state) => state.rollId);
+  const settledRollId = useStore((state) => state.settledRollId);
+  const landing = useStore((state) => state.landing);
+  const diceSettled = settledRollId >= rollId;
+
+  /*
+    Filet de sécurité de la pose : si la scène des dés n'est pas là pour dire
+    que ses dés se sont arrêtés (fin de partie, onglet en arrière-plan qui
+    gèle les animations), le jet est réputé posé à l'heure que donne le moteur.
+  */
+  useEffect(() => {
+    if (diceSettled) return;
+    const id = rollId;
+    const wait = (landing !== null && landing.rollId === id ? landing.landsAtMs : 900) + 400;
+    const timer = setTimeout(() => useStore.getState().settleDice(id), wait);
+    return () => clearTimeout(timer);
+  }, [diceSettled, rollId, landing]);
 
   /* --- Le barrage armé ------------------------------------------------- */
 
@@ -148,27 +164,25 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
     if (game?.over === true) sonnerFin();
   }, [game?.over]);
 
-  /* --- Le Yams, seul évènement qui prend l'écran ------------------------- */
+  /* --- Le Yams inscrit : la ligne s'allume, la table ne se voile pas -------- */
 
-  const [flash, setFlash] = useState<{ id: number; who: string; sub: string } | null>(null);
+  /*
+    Le Yams se fête quand les cinq dés tombent identiques (`DiceScene`). Son
+    inscription allume la ligne de la grille, le temps que le moteur lui donne
+    (1 100 ms, tenus par la file : le tour suivant attend). Il n'y a plus de voile
+    crème sur tout l'écran : il cachait la grille et la scène, c'est-à-dire
+    précisément ce qu'on fêtait (audit de la table, § 8).
+  */
+  const [flash, setFlash] = useState<number | null>(null);
 
   useEffect(() => {
-    if (beat === null || game === null) return;
+    if (beat === null) return;
     const event = beat.event;
     const isYams =
       event.type === 'yams-bonus' ||
       (event.type === 'slot-scored' && event.slot === 'yams' && event.points > 0);
-    if (!isYams || (event.type !== 'yams-bonus' && event.type !== 'slot-scored')) return;
-    const seat = event.seat;
-    setFlash({
-      id: beat.id,
-      who: seat === game.seat ? 'Vous' : nameAtSeat(room, seat),
-      sub:
-        event.type === 'yams-bonus'
-          ? `Yams supplémentaire · +${String(event.points)} points`
-          : `+${String(event.points)} points`,
-    });
-  }, [beat, game, room]);
+    if (isYams) setFlash(beat.id);
+  }, [beat]);
 
   useEffect(() => {
     if (flash === null) return;
@@ -318,16 +332,9 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
   ).map((option) => (game.options[option.id] ? option.label : `sans ${option.label.toLowerCase()}`));
 
   return (
-    /* `yams-shake` : le seul coup porté à l'écran entier de toute la partie.
-       Cent quatre-vingts millisecondes, deux allers-retours de quatre pixels —
-       la table qu'on tape du plat de la main quand les cinq faces tombent. */
-    <div
-      className={`desk ${docked ? 'desk--docked' : 'min-h-full overflow-auto p-3'}${
-        flash === null ? '' : ' yams-shake'
-      }`}
-    >
+    <div className={`desk ${docked ? 'desk--docked' : 'min-h-full overflow-auto p-3'}`}>
       <main
-        className={`relative z-10 mx-auto flex w-[min(76rem,100%)] flex-col gap-3 ${
+        className={`relative z-(--z-page) mx-auto flex w-[min(76rem,100%)] flex-col gap-3 ${
           docked ? 'h-full min-h-0' : ''
         }`}
       >
@@ -501,6 +508,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
                 shownSheets={shownSheets}
                 armed={armed}
                 frozen={syncing}
+                hidePreview={!diceSettled}
                 inked={inked}
                 // La ligne « Yams » s'allume pendant que l'écran encaisse le coup.
                 celebratingSlot={flash === null ? null : 'yams'}
@@ -557,38 +565,6 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
         </div>
       </main>
 
-      {/* Le seul évènement du Yams qui a droit au plein écran. Sans capture de
-          clic : il traverse la table, il ne l'interrompt pas. */}
-      <AnimatePresence>
-        {flash !== null && (
-          <motion.div
-            key={flash.id}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            aria-hidden="true"
-            className="pointer-events-none fixed inset-0 z-90 grid place-items-center"
-            style={{ background: 'color-mix(in srgb, var(--paper-other) 72%, transparent)' }}
-          >
-            <motion.div
-              initial={{ scale: 1.5, rotate: -8, opacity: 0 }}
-              animate={{ scale: 1, rotate: -3, opacity: 1 }}
-              transition={SPRING.badge}
-              className="flex flex-col items-center gap-1"
-            >
-              <span
-                className="text-[clamp(3.5rem,18vmin,9rem)] leading-none font-bold tracking-tight"
-                style={{ color: 'var(--or)', textShadow: '0 3px 0 rgb(60 44 20 / 0.18)' }}
-              >
-                YAMS
-              </span>
-              <span className="text-base font-bold" style={{ color: 'var(--ink-hi)' }}>
-                {flash.who} · {flash.sub}
-              </span>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }
@@ -637,7 +613,7 @@ function OpponentDigest({
               className={`motif motif-${identity.motif} grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-bold`}
               style={{ background: identity.color, color: identity.ink }}
             >
-              <span className="relative z-10">{identity.mark}</span>
+              <span className="relative z-(--z-mark)">{identity.mark}</span>
             </span>
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
               <span className="truncate text-xs font-bold" style={{ color: identity.shade }}>

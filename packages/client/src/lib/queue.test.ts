@@ -7,13 +7,16 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   RECONNECT_GRACE_MS,
+  EVENT_HOLD,
+  eventHold,
+  THROW_MS,
   viewFor,
   type GameEvent,
   type RoomView,
   type SyncPayload,
 } from '@yamstom/engine';
 
-import { HOLD, REDUCED_TEMPO } from '../anim/tokens.js';
+import { KEEP_PREVIEW_MS, REDUCED_TEMPO } from '../anim/tokens.js';
 import { createSyncQueue, expand, type Beat, type Scheduler } from './queue.js';
 
 const room: RoomView = {
@@ -43,6 +46,9 @@ const ROLLED: GameEvent = {
   rollIndex: 2,
 };
 
+/** Le même jet, mais le mien (siège 0, celui de la vue) : pas de battement de garde. */
+const MY_ROLL: GameEvent = { ...ROLLED, seat: 0 } as GameEvent;
+
 const SCORED: GameEvent = {
   type: 'slot-scored',
   seat: 1,
@@ -60,14 +66,45 @@ describe('expand', () => {
   });
 
   it('pose les dés et dit à qui ils sont', () => {
-    const beats = expand(payload([ROLLED]));
+    const beats = expand(payload([MY_ROLL]));
     expect(beats[0]?.reveal).toEqual({
       dice: [4, 4, 2, 6, 4],
+      kept: [true, true, false, false, true],
+      rolling: 0,
+      scored: null,
+    });
+    // Le temps du moteur : tout le jet, jusqu'au dernier dé posé.
+    expect(beats[0]?.hold).toBe(THROW_MS);
+    expect(beats[0]?.landing?.landsAtMs).toBe(THROW_MS);
+  });
+
+  it('montre d’abord, seule, la garde d’un adversaire qui relance', () => {
+    const beats = expand(payload([ROLLED]));
+    expect(beats[0]?.stage).toBe('garde');
+    expect(beats[0]?.reveal).toEqual({
+      dice: null,
       kept: [true, true, false, false, true],
       rolling: 1,
       scored: null,
     });
-    expect(beats[0]?.hold).toBe(HOLD['dice-rolled']);
+    expect(beats[0]?.hold).toBe(KEEP_PREVIEW_MS);
+    expect(beats[1]?.reveal.dice).toEqual([4, 4, 2, 6, 4]);
+    // Garde comprise, la file tient exactement ce que le serveur attend.
+    expect((beats[0]?.hold ?? 0) + (beats[1]?.hold ?? 0)).toBe(eventHold(ROLLED, 0));
+  });
+
+  it('attend la fin de la fête d’un Yams avant le battement suivant', () => {
+    const yams = { ...MY_ROLL, dice: [6, 6, 6, 6, 6] } as GameEvent;
+    const beats = expand(payload([yams]));
+    expect(beats[0]?.landing?.combo).toBe('yams');
+    expect(beats[0]?.hold).toBe(THROW_MS + (beats[0]?.landing?.celebrateMs ?? 0));
+    expect(beats[0]?.landing?.celebrateMs).toBeGreaterThanOrEqual(700);
+  });
+
+  it('vide le tapis au passage de main, et donne la couleur au suivant', () => {
+    const beats = expand(payload([{ type: 'turn-started', seat: 2, turn: 4 }]));
+    expect(beats[0]?.reveal.dice).toEqual([]);
+    expect(beats[0]?.reveal.rolling).toBe(2);
   });
 
   // Les tableaux du battement sont des copies : la file part vers le magasin,
@@ -118,14 +155,15 @@ describe('expand', () => {
    */
   it('laisse filer le passage de main', () => {
     const beats = expand(payload([{ type: 'turn-started', seat: 2, turn: 4 }]));
-    expect(beats[0]?.hold).toBe(HOLD['turn-started']);
-    expect(beats[0]?.hold).toBeLessThan(HOLD['slot-scored']);
+    expect(beats[0]?.hold).toBe(EVENT_HOLD['turn-started']);
     expect(beats[0]?.reveal.scored).toBeNull();
   });
 
   it('tient l’écran sur un Yams supplémentaire et sur la fin de partie', () => {
-    expect(HOLD['yams-bonus']).toBeGreaterThan(HOLD['slot-scored']);
-    expect(HOLD['game-over']).toBeGreaterThan(HOLD['yams-bonus']);
+    expect(EVENT_HOLD['yams-bonus']).toBeGreaterThan(EVENT_HOLD['slot-scored']);
+    expect(EVENT_HOLD['game-over']).toBeGreaterThan(EVENT_HOLD['yams-bonus']);
+    const yams: GameEvent = { ...SCORED, slot: 'yams', points: 50 } as GameEvent;
+    expect(expand(payload([yams]))[0]?.hold).toBeGreaterThanOrEqual(1100);
   });
 
   /**
@@ -200,7 +238,7 @@ describe('createSyncQueue', () => {
     const { applied, played, sink } = recordingSink();
     const queue = createSyncQueue(sink, { scheduler: schedule });
 
-    queue.push(payload([ROLLED]));
+    queue.push(payload([MY_ROLL]));
     expect(applied).toHaveLength(1);
     expect(played[0]?.event?.type).toBe('dice-rolled');
   });
@@ -210,9 +248,9 @@ describe('createSyncQueue', () => {
     const { played, syncing, sink } = recordingSink();
     const queue = createSyncQueue(sink, { scheduler: clock.schedule });
 
-    queue.push(payload([ROLLED, SCORED]));
+    queue.push(payload([MY_ROLL, SCORED]));
     expect(played.map((beat) => beat.event?.type)).toEqual(['dice-rolled']);
-    expect(clock.holds[0]).toBe(HOLD['dice-rolled']);
+    expect(clock.holds[0]).toBe(THROW_MS);
 
     clock.tick();
     expect(played.map((beat) => beat.event?.type)).toEqual(['dice-rolled', 'slot-scored']);
@@ -229,7 +267,7 @@ describe('createSyncQueue', () => {
     const { played, sink } = recordingSink();
     const queue = createSyncQueue(sink, { scheduler: clock.schedule });
 
-    queue.push(payload([ROLLED]));
+    queue.push(payload([MY_ROLL]));
     queue.push(payload([SCORED]));
     expect(queue.pending()).toBe(1);
 
@@ -248,7 +286,7 @@ describe('createSyncQueue', () => {
     const { played, syncing, sink } = recordingSink();
     const queue = createSyncQueue(sink, { scheduler: clock.schedule });
 
-    queue.push(payload([ROLLED, SCORED]));
+    queue.push(payload([MY_ROLL, SCORED]));
     queue.clear();
     expect(queue.pending()).toBe(0);
     expect(syncing.at(-1)).toBe(false);

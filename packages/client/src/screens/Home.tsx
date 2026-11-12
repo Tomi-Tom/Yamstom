@@ -65,7 +65,7 @@ export function Home({ initialCode }: { initialCode: string }) {
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={SPRING.panel}
-        className="sheet ruled margin-rule relative z-10 w-[min(27rem,100%)] p-7 pl-9"
+        className="sheet ruled margin-rule relative z-(--z-page) w-[min(27rem,100%)] p-7 pl-9"
       >
         {/* Le lien de retour en premier, à gauche — c'est sa place dans toute
             la collection — puis les cinq dés, et le thème à droite. Tout vit

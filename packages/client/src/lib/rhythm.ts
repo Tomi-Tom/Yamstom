@@ -2,7 +2,7 @@
  * La durée d'une partie, mesurée sans écran.
  *
  * Deux temps s'additionnent : celui que l'écran impose — les poses réglées
- * dans `anim/tokens.ts::HOLD` — et celui que chaque joueur prend pour
+ * par le moteur (`pacing.ts`, `displayHold`) — et celui que chaque joueur prend pour
  * décider, qui ne se règle pas et n'est pas mesuré ici. La simulation joue
  * une partie complète avec l'adversaire honnête du moteur (`chooseAction`,
  * celui des robots) au siège courant : aucune valeur n'est inventée, R132
@@ -13,11 +13,11 @@ import {
   chooseAction,
   createGame,
   DEFAULT_OPTIONS,
+  displayHold,
   viewFor,
   type Rng,
 } from '@yamstom/engine';
 
-import { HOLD } from '../anim/tokens.js';
 
 export interface RhythmReport {
   turns: number;
@@ -52,7 +52,8 @@ export function simulateFloor(playerCount: number, seed: number): RhythmReport {
     const step = applyAction(state, action, rng, state.current);
     state = step.state;
     if (action.type === 'roll') rolls += 1;
-    for (const event of step.events) floorMs += HOLD[event.type];
+    // L'horloge du serveur : celle qui fait attendre les robots (garde comprise).
+    floorMs += displayHold(step.events);
     if (state.turn !== lastTurn) {
       turns += 1;
       lastTurn = state.turn;
