@@ -119,9 +119,14 @@ function Face({ value, numerals }: { value: number; numerals: boolean }): JSX.El
 /* Le pilote WAAPI                                                     */
 /* ------------------------------------------------------------------ */
 
-/** Une image toutes les ~16 ms pour un jet, toutes les 40 ms pour l'attente en l'air. */
-const THROW_STEP_MS = 1000 / 60;
-const SPIN_STEP_MS = 40;
+/**
+ * Une pose toutes les 25 ms pour un jet (le navigateur interpole entre elles),
+ * toutes les 50 ms pour l'attente en l'air. Assez fin pour les rebonds, et deux
+ * fois moins de travail au départ du jet qu'avec une pose par image : c'est à
+ * cet instant que le processeur bridé perdait des images.
+ */
+const THROW_STEP_MS = 25;
+const SPIN_STEP_MS = 50;
 
 /**
  * Combien de temps un dé peut tourner en l'air en attendant le serveur.
