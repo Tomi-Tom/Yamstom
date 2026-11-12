@@ -443,7 +443,9 @@ textarea {
  * d'ombre. C'est une zone de la feuille, pas un objet posé dessus.
  */
 .card {
-  background: color-mix(in srgb, var(--paper-mine) 78%, transparent);
+  /* Papier plein, comme la grille : à 78 % sur le feutre, le fond virait au
+     gris-vert (#ccd1ca) et les petits textes tombaient sous 4,5:1. */
+  background: var(--paper-mine);
   border: 1px solid var(--rule);
   border-radius: 10px;
 }
@@ -953,6 +955,50 @@ button:not(:disabled) {
   padding-top: 0.15rem;
 }
 
+/*
+ * Téléphone debout : toute la table tient dans la largeur, sans défilement.
+ * La bande défilait, et le premier ou le dernier joueur n'était qu'à moitié
+ * visible (audit, § 7). Chaque siège prend une part égale ; le nom se tronque,
+ * la mention « robot » s'efface (le motif et l'initiale restent).
+ */
+@media (max-width: 640px) {
+  .seat-strip {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    overflow: visible;
+  }
+
+  .seat-strip > li {
+    min-width: 0;
+  }
+
+  .seat-strip .seat-card {
+    width: 100%;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+
+  .seat-tag-robot,
+  .seat-vous {
+    display: none;
+  }
+
+  /* L'initiale au-dessus, le nom et le score dessous : à six, chacun garde
+     son score lisible dans soixante pixels. */
+  .seat-strip .seat-card {
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.35rem 0.25rem 0.4rem;
+    text-align: center;
+  }
+
+  .seat-strip .seat-card > span {
+    max-width: 100%;
+    align-items: center;
+  }
+}
+
 .seat-card {
   position: relative;
   display: flex;
@@ -962,11 +1008,12 @@ button:not(:disabled) {
   overflow: hidden;
   padding: 0.5rem 0.8rem 0.6rem;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--paper-mine) 70%, transparent);
+  /* Un siège qui attend s'éteint par son papier, pas par son opacité : à
+     0,86, ses scores et son « pts » tombaient à 2,35:1. */
+  background: var(--paper-other);
   box-shadow:
     inset 0 0 0 1px var(--rule),
     var(--lift-1);
-  opacity: 0.86;
   transition:
     transform 240ms cubic-bezier(0.2, 0.9, 0.3, 1),
     box-shadow 240ms ease,
@@ -1020,7 +1067,7 @@ button:not(:disabled) {
 .seat-unit {
   font-size: 0.66rem;
   font-weight: 600;
-  opacity: 0.7;
+  color: var(--ink-lo);
 }
 
 /**
@@ -1189,6 +1236,39 @@ button:not(:disabled) {
   .row-slot:hover td,
   .row-slot:hover th {
     background-color: color-mix(in srgb, var(--bille) 5%, transparent);
+  }
+
+  /*
+   * La case visée elle-même. Le fond de la cellule est posé en style en ligne,
+   * qui écrasait la teinte de ligne ci-dessus : au survol, rien ne bougeait sur
+   * la case (audit de la table, § 2.1). L'ombre intérieure passe par-dessus le
+   * fond sans le remplacer.
+   */
+  .row-slot:hover td {
+    box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--bille) 5%, transparent);
+  }
+
+  .score-table button.cell-box:hover {
+    box-shadow:
+      inset 0 0 0 2px var(--bille),
+      inset 0 0 0 999px color-mix(in srgb, var(--bille) 9%, transparent);
+  }
+}
+
+/**
+ * Un zéro d'aperçu, sans barre.
+ *
+ * Le zéro de JetBrains Mono est barré ; en italique pâle, il se lisait « θ »
+ * (audit, § 2.1). L'aperçu nul passe en Outfit, dont le zéro est un ovale.
+ */
+.preview-zero {
+  font-family: var(--font-sans, 'Outfit Variable', sans-serif);
+}
+
+/* Sans clavier, le rappel des touches 1 à 6 ne parle à personne. */
+@media (hover: none) {
+  .dice-keys {
+    display: none;
   }
 }
 

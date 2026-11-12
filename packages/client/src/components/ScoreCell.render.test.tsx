@@ -80,3 +80,13 @@ describe('<ScoreCell /> — aperçu', () => {
     expect(document.querySelector('.cell-hatched')).toBeNull();
   });
 });
+
+describe('<ScoreCell /> — l’aperçu nul', () => {
+  it('écrit un zéro sans barre, dans une police où il ne se lit pas « θ »', () => {
+    renderCell({ preview: 0 });
+
+    const zero = screen.getByText('0', { exact: false });
+    expect(zero).toHaveClass('preview-zero');
+    expect(zero.style.textDecoration).toBe('');
+  });
+});

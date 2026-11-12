@@ -425,7 +425,7 @@ export const OPTION_GROUPS: readonly OptionGroup[] = [
       {
         id: 'brelanCarreFrancais',
         label: 'Comptage français du brelan et du carré',
-        hint: 'Le brelan ne paie que ses trois dés et le carré que ses quatre, au lieu de la somme des cinq. C’est la variante la plus répandue en France : un brelan de 2 y vaut 6 au lieu de 6 à 20.',
+        hint: 'Le brelan ne paie que ses trois dés et le carré que ses quatre, au lieu de la somme des cinq. C’est la variante la plus répandue en France : un brelan de 2 y vaut 6 au lieu de 8 à 18.',
       },
       {
         id: 'yamsSec',
@@ -471,7 +471,7 @@ export const OPTION_GROUPS: readonly OptionGroup[] = [
   {
     id: 'confort',
     title: 'Le confort',
-    lead: 'Les arrangements de fin de partie.',
+    lead: 'Ce qu’on s’autorise en plus.',
     options: [
       {
         id: 'mulligan',

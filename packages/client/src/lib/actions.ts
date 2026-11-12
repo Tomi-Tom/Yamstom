@@ -130,6 +130,12 @@ export const startGame = () => run(() => request<'room:start', null>('room:start
 
 export const rematch = () => run(() => request<'room:rematch', null>('room:rematch', {}));
 
+/**
+ * « Je reprends » : le robot qui jouait à ma place (absence, ou deux tours
+ * expirés d'affilée) me rend la main. Lancer ou inscrire fait de même.
+ */
+export const resumeSeat = () => run(() => request<'room:resume', null>('room:resume', {}));
+
 export async function leaveTable(): Promise<void> {
   const code = useStore.getState().room?.code;
   await run(() => request<'room:leave', null>('room:leave', {}));

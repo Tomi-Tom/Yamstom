@@ -91,7 +91,9 @@ export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JS
           <LienArcade id={ARCADE_ID} />
           <span
             className="text-[11px] font-bold tracking-[0.14em] uppercase"
-            style={{ color: 'var(--or)' }}
+            // L'or sur papier ne fait que 3,6:1 à onze pixels : l'encre moyenne
+            // garde le ton du carnet et passe les 4,5:1.
+            style={{ color: 'var(--ink-mid)' }}
           >
             Grille pleine · {game.turns} tours
           </span>

@@ -168,7 +168,7 @@ export function ScoreCell({
          mal un gris chaud d'un bleu marine — le chiffre pâle d'un aperçu et un
          chiffre inscrit se ressemblaient trait pour trait. */
       <span
-        className="preview-ink tnum text-[15px] font-semibold italic"
+        className={`preview-ink tnum text-[15px] font-semibold italic${(preview ?? 0) === 0 ? ' preview-zero' : ''}`}
         style={{ color: PREVIEW_INK }}
       >
         {preview ?? 0}
@@ -176,12 +176,10 @@ export function ScoreCell({
       </span>
     ) : tone === 'barrer' ? (
       <span
-        className="preview-ink tnum text-[15px] font-semibold italic"
-        style={{
-          color: PREVIEW_INK,
-          textDecoration: 'line-through',
-          textDecorationThickness: '2px',
-        }}
+        // Ni barre ni trait : le zéro barré de la police mono, en italique, se
+        // lisait « θ ». La trame hachurée dit déjà « pas encore écrit ».
+        className="preview-ink preview-zero tnum text-[15px] font-semibold italic"
+        style={{ color: PREVIEW_INK }}
       >
         0<span className="sr-only"> en aperçu</span>
       </span>

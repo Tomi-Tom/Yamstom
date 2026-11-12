@@ -45,7 +45,7 @@ import { DiceScene } from '../components/DiceScene.js';
 import { GameOver } from '../components/GameOver.js';
 import { ScoreGrid } from '../components/ScoreGrid.js';
 import { SeatBar } from '../components/SeatBar.js';
-import { leaveTable, score } from '../lib/actions.js';
+import { leaveTable, resumeSeat, score } from '../lib/actions.js';
 import { elapsedRatio, URGENT_MS, useRemaining } from '../lib/clock.js';
 import {
   deadlineForSeat,
@@ -449,6 +449,26 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
           />
         </div>
 
+        {/* Un robot tient ma place (absence, ou deux tours laissés filer) : on
+            le dit en clair, et l'on rend la main d'un geste. */}
+        {me?.standIn === true && !game.over && (
+          <div
+            role="status"
+            className="sheet flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-2"
+          >
+            <p className="text-sm font-semibold" style={{ color: 'var(--ink-hi)' }}>
+              Un robot joue pour vous.
+            </p>
+            <button
+              type="button"
+              onClick={() => void resumeSeat()}
+              className="btn-ink px-3 py-1.5 text-sm font-bold"
+            >
+              Je reprends
+            </button>
+          </div>
+        )}
+
         {/*
           La scène de dés vient en premier dans le document, et passe à droite
           sur grand écran — en bas sur téléphone — par `order`. C'est l'ordre du
@@ -511,6 +531,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
                 color={identity.color}
                 shade={identity.shade}
                 celebrating={celebrating}
+                over={game.over}
               />
             )}
 
@@ -563,6 +584,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
                     color={identity.color}
                     shade={identity.shade}
                     celebrating={celebrating}
+                    over={game.over}
                   />
                 </div>
               )}

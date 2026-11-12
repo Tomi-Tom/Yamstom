@@ -8,7 +8,7 @@
 
 import { BoutonSon, LienArcade } from '@tombp/arcade';
 import { motion } from 'motion/react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 
 import { DEFAULT_OPTIONS } from '@yamstom/engine';
 
@@ -33,6 +33,15 @@ export function Home({ initialCode }: { initialCode: string }) {
   const [name, setName] = useState(loadName);
   const [code, setCode] = useState(initialCode);
   const [mode, setMode] = useState<'create' | 'join'>(initialCode ? 'join' : 'create');
+
+  // Un lien d'invitation ouvert dans un onglet déjà sur l'accueil ne recharge
+  // pas la page : seul le `#` change. Le formulaire restait alors sur « Ouvrir
+  // une table », sans le code (audit de la table, § 7).
+  useEffect(() => {
+    if (initialCode === '') return;
+    setCode(initialCode);
+    setMode('join');
+  }, [initialCode]);
   const [busy, setBusy] = useState(false);
 
   const trimmed = name.trim();
@@ -67,16 +76,11 @@ export function Home({ initialCode }: { initialCode: string }) {
         transition={SPRING.panel}
         className="sheet ruled margin-rule relative z-(--z-page) w-[min(27rem,100%)] p-7 pl-9"
       >
-        {/* Le lien de retour en premier, à gauche — c'est sa place dans toute
-            la collection — puis les cinq dés, et le thème à droite. Tout vit
-            sur la même ligne, en flux : posées en `absolute`, les commandes
-            passaient par-dessus les dés dès que la feuille descendait sous
-            400 px, et l'on tapait « Arcade » à travers un dé. */}
+        {/* Le lien de retour à gauche — c'est sa place dans toute la
+            collection — et le son et le thème à droite, en flux : posées en
+            `absolute`, les commandes passaient par-dessus les dés. */}
         <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <LienArcade id={ARCADE_ID} className="shrink-0" />
-            <Hand />
-          </div>
+          <LienArcade id={ARCADE_ID} className="shrink-0" />
           {/* Le son en haut à droite, à côté du thème : c'est la place que le
               cadre commun lui donne dans les onze jeux, et il partage sa clé
               `tombp.volume` avec le hub. */}
@@ -84,6 +88,12 @@ export function Home({ initialCode }: { initialCode: string }) {
             <BoutonSon />
             <ThemeToggle />
           </div>
+        </div>
+
+        {/* Les cinq dés ont leur ligne : sur la barre des commandes, deux sur
+            cinq sortaient du cadre à tous les formats (audit de la table, § 3). */}
+        <div className="mt-5">
+          <Hand />
         </div>
 
         <h1 className="font-serif-carnet mt-5 text-[2.9rem] leading-none font-bold tracking-tight">

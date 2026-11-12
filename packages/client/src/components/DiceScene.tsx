@@ -264,7 +264,7 @@ export function DiceScene({
       aria-label="Les dés"
       className={`dice-scene card relative flex flex-col gap-3 p-4${roomy ? ' dice-scene--roomy' : ''}`}
       style={{
-        background: `linear-gradient(180deg, ${identity.wash}, transparent 55%), color-mix(in srgb, var(--paper-mine) 78%, transparent)`,
+        background: `linear-gradient(180deg, ${identity.wash}, transparent 55%), var(--paper-mine)`,
         boxShadow: `inset 0 0 0 2px ${identity.color}, var(--lift-1)`,
       }}
     >
@@ -460,7 +460,12 @@ function ActionBar({
           <p className="dice-hint text-center text-[11px]" style={{ color: 'var(--ink-lo)' }}>
             {mulliganOffer && game.rollsLeft === 0
               ? 'Un seul quatrième lancer par partie. Sinon, choisissez une case.'
-              : 'Touchez un dé pour le garder · touches 1 à 6 pour une face entière'}
+              : (
+                  <>
+                    Touchez un dé pour le garder
+                    <span className="dice-keys"> · touches 1 à 6 pour une face entière</span>
+                  </>
+                )}
           </p>
         )}
       </div>

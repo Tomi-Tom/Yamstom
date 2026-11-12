@@ -35,6 +35,8 @@ export interface BonusGaugeProps {
   shade: string;
   /** La file joue en ce moment le franchissement des 63. */
   celebrating: boolean;
+  /** La partie est finie : la jauge constate, elle ne donne plus de consigne. */
+  over?: boolean;
 }
 
 export function BonusGauge({
@@ -43,6 +45,7 @@ export function BonusGauge({
   color,
   shade,
   celebrating,
+  over = false,
 }: BonusGaugeProps): JSX.Element {
   const ratio = gaugeRatio(pace);
   const ahead = pace.pace > 0;
@@ -62,16 +65,22 @@ export function BonusGauge({
         <span
           className="text-[11px] font-bold"
           style={{
+            // Le rouge du crayon est l'alerte : il ne vaut que pour un retard.
+            // « Pile au rythme » n'en est pas un (audit de la table, § 2).
             color: earned
-              ? 'var(--or)'
-              : pace.filled === 0
-                ? 'var(--ink-lo)'
+              ? 'var(--ink-mid)'
+              : pace.filled === 0 || pace.pace === 0 || over
+                ? 'var(--ink-mid)'
                 : ahead
                   ? 'var(--feutre)'
                   : 'var(--crayon)',
           }}
         >
-          {earned ? `+${String(UPPER_BONUS_POINTS)} acquis` : formatPace(pace)}
+          {earned
+            ? `+${String(UPPER_BONUS_POINTS)} acquis`
+            : over
+              ? 'bonus manqué'
+              : formatPace(pace)}
         </span>
       </div>
 
@@ -89,9 +98,11 @@ export function BonusGauge({
         />
       </div>
 
+      {/* La partie finie, plus de consigne : « −13, le bonus s'éloigne » ne
+          s'adresse plus à personne. */}
       <p className="text-[11px]" style={{ color: 'var(--ink-lo)' }}>
         {bonusOutlook(pace, earned)}
-        {!earned && pace.filled > 0 && (
+        {!earned && !over && pace.filled > 0 && (
           <span> · le rythme est de trois dés par face</span>
         )}
       </p>

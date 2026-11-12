@@ -122,18 +122,19 @@ export function SeatBar({
               <span className="flex min-w-0 flex-col leading-tight">
                 <span className="flex items-center gap-1">
                   <span
-                    className="seat-name max-w-[7rem] truncate font-bold"
+                    className="seat-name min-w-0 max-w-[7rem] truncate font-bold"
                     style={{ color: identity.shade }}
                   >
                     {nameAtSeat(room, seat)}
                   </span>
                   {mine && (
-                    <span className="text-[10px]" style={{ color: 'var(--ink-lo)' }}>
+                    <span className="seat-vous text-[10px]" style={{ color: 'var(--ink-lo)' }}>
                       (vous)
                     </span>
                   )}
-                  {info?.isBot === true && <Tag>Robot</Tag>}
+                  {info?.isBot === true && <Tag className="seat-tag-robot">Robot</Tag>}
                   {info?.standIn === true && <Tag>Remplacé</Tag>}
+                  {seat === game.first && game.turn === 1 && !game.over && <Tag className="seat-tag-robot">Ouvre</Tag>}
                   {info !== undefined && !info.connected && !info.isBot && <Tag>Absent</Tag>}
                 </span>
                 <span className="tnum seat-score" style={{ color: 'var(--ink-mid)' }}>
@@ -204,10 +205,10 @@ export function SeatBar({
   );
 }
 
-function Tag({ children }: { children: string }): JSX.Element {
+function Tag({ children, className = '' }: { children: string; className?: string }): JSX.Element {
   return (
     <span
-      className="rounded px-1 py-px text-[9px] font-bold tracking-[0.06em] uppercase"
+      className={`rounded px-1 py-px text-[9px] font-bold tracking-[0.06em] uppercase ${className}`}
       style={{ color: 'var(--ink-lo)', border: '1px solid var(--rule)' }}
     >
       {children}
