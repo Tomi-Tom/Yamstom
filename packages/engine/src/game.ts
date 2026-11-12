@@ -22,6 +22,7 @@ import {
   turnsFor,
   winnersOf,
   writableSlots,
+  yamsScored,
   TEMPS_PAR_TOUR,
 } from './rules.js';
 import {
@@ -218,7 +219,7 @@ function applyScore(state: GameState, slot: Slot): GameStep {
 
   // Le bonus récompense le Yams, pas la case : il tombe même sur une case
   // barrée à zéro, y compris en partie haute (R113g).
-  const extra = options.yamsJoker && isYams(dice) && player.sheet.yams === 50 ? 1 : 0;
+  const extra = options.yamsJoker && isYams(dice) && yamsScored(player.sheet) ? 1 : 0;
   if (extra === 1) {
     events.push({ type: 'yams-bonus', seat, points: EXTRA_YAMS_POINTS });
   }

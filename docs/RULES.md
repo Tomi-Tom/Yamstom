@@ -353,7 +353,8 @@ sont figées pour toute la durée de la partie (DECISIONS D8).
 ### 7.3 `yamsJoker`
 
 - **R113** — Un **Yams supplémentaire** est un Yams obtenu alors que la case `yams`
-  est **déjà remplie avec 50**. Il ouvre deux droits, cumulables :
+  est **déjà remplie avec un Yams** — 50, ou 100 s'il est tombé du premier coup
+  (option `yamsSec`). Il ouvre deux droits, cumulables :
   1. **Bonus de 100 points**, ajouté au total du joueur, émis via `yams-bonus`.
   2. **Joker** : la main peut être inscrite dans n'importe quelle case **de la partie
      basse** encore vide, **à sa valeur pleine**.
@@ -370,7 +371,8 @@ sont figées pour toute la durée de la partie (DECISIONS D8).
   `grandeSuite`. Les autres cases basses valaient déjà leur pleine valeur.
 - **R113c** — Le joker ne s'applique **pas** à la partie haute : `[4,4,4,4,4]` inscrit
   dans `quatre` vaut 20 par la règle normale, et 0 dans `cinq`. Aucune faveur.
-- **R113d** — Le joker exige que `yams` soit remplie **avec 50**. Si la case `yams` a
+- **R113d** — Le joker exige que `yams` soit remplie **avec un Yams** (50 ou 100,
+  jamais 0). Si la case `yams` a
   été **barrée** (valeur 0), il n'y a ni bonus de 100 ni joker : un Yams ultérieur est
   scoré par la règle de base.
 - **R113e** — Si la case `yams` est **encore vide**, un Yams n'est pas « supplémentaire » :
@@ -384,7 +386,7 @@ sont figées pour toute la durée de la partie (DECISIONS D8).
 - **R113h** — Option décochée : aucun bonus de 100, aucun joker. `[4,4,4,4,4]` dans
   `full` vaut 0 (R72bis).
 
-Exemples, `yamsJoker` actif, case `yams` déjà remplie à 50 :
+Exemples, `yamsJoker` actif, case `yams` déjà remplie à 50 (ou 100 avec `yamsSec`) :
 
 | main | case choisie | points de la case | bonus `yams-bonus` | commentaire |
 |---|---|---|---|---|

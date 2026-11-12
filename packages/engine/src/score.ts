@@ -15,7 +15,8 @@ import { DICE_COUNT, FACE_OF, isUpperSlot, type RoomOptions, type Slot } from '.
 export interface ScoreContext {
   /**
    * Vrai quand la main est un Yams supplémentaire et que le joker s'applique :
-   * la case `yams` est déjà remplie avec 50 et l'option est active (R113).
+   * la case `yams` est déjà remplie avec un Yams (50 ou 100) et l'option est
+   * active (R113).
    */
   jokerActive?: boolean;
   /**

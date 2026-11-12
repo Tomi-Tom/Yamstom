@@ -351,3 +351,72 @@ describe('immutabilité en profondeur (R130, R167)', () => {
     expect(raw.grilleRapide).toBe(true);
   });
 });
+
+describe('Yams du premier coup combiné au Yams supplémentaire (audit P1 n°1)', () => {
+  const both: Partial<RoomOptions> = { yamsSec: true, yamsJoker: true, ordreLibre: true };
+
+  /** Un générateur qui rend toujours la même face : cinq dés identiques. */
+  const always = (face: number) => ({ nextInt: () => face - 1 });
+
+  it('un Yams sec inscrit vaut 100, et le Yams suivant ouvre bonus et joker', () => {
+    let state = start(2, both);
+    // Siège 0 : Yams de 3 au premier lancer, inscrit en case Yams → 100.
+    state = applyAction(state, { type: 'roll', keep: NO_KEEP }, always(3), 0).state;
+    const first = applyAction(state, { type: 'score', slot: 'yams' }, rng(), 0);
+    expect(first.events).toContainEqual(
+      expect.objectContaining({ type: 'slot-scored', slot: 'yams', points: 100 }),
+    );
+    state = first.state;
+    // Siège 1 joue un coup quelconque.
+    state = applyAction(state, { type: 'roll', keep: NO_KEEP }, rng(), 1).state;
+    state = applyAction(state, { type: 'score', slot: 'chance' }, rng(), 1).state;
+
+    // Siège 0 : un nouveau Yams, de 5 cette fois.
+    state = applyAction(state, { type: 'roll', keep: NO_KEEP }, always(5), 0).state;
+    const preview = previewFor(state.players[0]?.sheet ?? {}, state.dice, state.options, state.rolls);
+    expect(preview.full).toBe(25);
+    expect(preview.petiteSuite).toBe(30);
+    expect(preview.grandeSuite).toBe(40);
+
+    const second = applyAction(state, { type: 'score', slot: 'full' }, rng(), 0);
+    expect(second.events).toContainEqual(
+      expect.objectContaining({ type: 'slot-scored', slot: 'full', points: 25 }),
+    );
+    expect(second.events).toContainEqual({ type: 'yams-bonus', seat: 0, points: 100 });
+    expect(second.state.players[0]?.extraYams).toBe(1);
+  });
+
+  it('une case Yams barrée à zéro n’ouvre toujours aucun droit', () => {
+    let state = start(2, both);
+    state = applyAction(state, { type: 'roll', keep: NO_KEEP }, createSeededRng(1), 0).state;
+    // Main quelconque (pas un Yams avec cette graine) barrée en Yams.
+    expect(state.dice.every((die) => die === state.dice[0])).toBe(false);
+    state = applyAction(state, { type: 'score', slot: 'yams' }, rng(), 0).state;
+    state = applyAction(state, { type: 'roll', keep: NO_KEEP }, rng(), 1).state;
+    state = applyAction(state, { type: 'score', slot: 'chance' }, rng(), 1).state;
+    state = applyAction(state, { type: 'roll', keep: NO_KEEP }, always(2), 0).state;
+    const step = applyAction(state, { type: 'score', slot: 'full' }, rng(), 0);
+    expect(step.events.some((event) => event.type === 'yams-bonus')).toBe(false);
+    expect(step.events).toContainEqual(
+      expect.objectContaining({ type: 'slot-scored', slot: 'full', points: 0 }),
+    );
+  });
+
+  it('chaque combinaison des deux options donne le bon compte', () => {
+    for (const yamsSec of [false, true]) {
+      for (const yamsJoker of [false, true]) {
+        let state = start(2, { yamsSec, yamsJoker });
+        state = applyAction(state, { type: 'roll', keep: NO_KEEP }, always(4), 0).state;
+        state = applyAction(state, { type: 'score', slot: 'yams' }, rng(), 0).state;
+        expect(state.players[0]?.sheet.yams).toBe(yamsSec ? 100 : 50);
+        state = applyAction(state, { type: 'roll', keep: NO_KEEP }, rng(), 1).state;
+        state = applyAction(state, { type: 'score', slot: 'chance' }, rng(), 1).state;
+        state = applyAction(state, { type: 'roll', keep: NO_KEEP }, always(6), 0).state;
+        const step = applyAction(state, { type: 'score', slot: 'grandeSuite' }, rng(), 0);
+        const bonus = step.events.filter((event) => event.type === 'yams-bonus');
+        expect(bonus).toHaveLength(yamsJoker ? 1 : 0);
+        expect(step.state.players[0]?.sheet.grandeSuite).toBe(yamsJoker ? 40 : 0);
+      }
+    }
+  });
+});

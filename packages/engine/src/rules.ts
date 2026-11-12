@@ -107,14 +107,27 @@ export function totalFor(player: PlayerState, options: RoomOptions): number {
 }
 
 /**
+ * La case `yams` a-t-elle été remplie avec un vrai Yams ?
+ *
+ * 50 en règle de base, 100 avec l'option « Yams du premier coup ». Tester
+ * `=== 50` punissait le joueur qui avait réussi le plus beau coup du jeu : son
+ * Yams sec lui fermait ensuite le bonus de 100 et le joker. Une case barrée à
+ * zéro, elle, n'ouvre toujours aucun droit (R113d).
+ */
+export function yamsScored(sheet: Sheet): boolean {
+  return (sheet.yams ?? 0) > 0;
+}
+
+/**
  * Le joker s'applique-t-il à cette main pour ce joueur ?
  *
  * Il faut l'option, un Yams sur la table, et surtout que la case `yams` ait
- * déjà été remplie **avec 50**. Une case `yams` barrée à zéro n'ouvre aucun
- * droit (R113d) ; une case encore vide non plus (R113e).
+ * déjà été remplie **avec un Yams** (50, ou 100 s'il est tombé du premier
+ * coup). Une case `yams` barrée à zéro n'ouvre aucun droit (R113d) ; une case
+ * encore vide non plus (R113e).
  */
 export function jokerApplies(sheet: Sheet, dice: readonly number[], options: RoomOptions): boolean {
-  return options.yamsJoker && isYams(dice) && sheet.yams === 50;
+  return options.yamsJoker && isYams(dice) && yamsScored(sheet);
 }
 
 /** Contexte de calcul pour ce joueur, cette main et ce rang de lancer. */
