@@ -87,7 +87,11 @@ export interface PlayerInfo {
   isHost: boolean;
   /** Place tenue par un robot en titre, installé par l'hôte. */
   isBot: boolean;
-  /** Robot qui joue temporairement à la place d'un joueur déconnecté. */
+  /**
+   * Robot qui joue temporairement à la place d'un joueur absent (délai de
+   * reconnexion écoulé) ou inactif (deux tours expirés d'affilée). Le joueur
+   * reprend la main en revenant, en jouant, ou par `room:resume`.
+   */
   standIn: boolean;
   /**
    * Horodatage serveur de fin du délai de reconnexion, `null` si le joueur est
@@ -177,6 +181,12 @@ export interface ClientToServerEvents {
   'room:start': (payload: Record<string, never>, ack: (result: Ack<null>) => void) => void;
   'room:rematch': (payload: Record<string, never>, ack: (result: Ack<null>) => void) => void;
   'room:leave': (payload: Record<string, never>, ack: (result: Ack<null>) => void) => void;
+  /**
+   * « Je suis là » : reprend la main sur le robot qui jouait à sa place après
+   * deux tours expirés (ou un long silence sans limite de temps). Un lancer ou
+   * une inscription font de même.
+   */
+  'room:resume': (payload: Record<string, never>, ack: (result: Ack<null>) => void) => void;
   /** Lancer les dés. `keep` dit quels dés sont conservés ; le moteur tire (R132). */
   'game:roll': (payload: { keep: boolean[] }, ack: (result: Ack<null>) => void) => void;
   /** Inscrire la main dans une case, y compris à zéro volontairement (R40). */

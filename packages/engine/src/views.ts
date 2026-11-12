@@ -37,6 +37,8 @@ export interface GameView {
   slots: readonly Slot[];
   players: PlayerView[];
   current: number;
+  /** Le siège qui a ouvert la partie, et ouvre chaque tour. */
+  first: number;
   turn: number;
   turns: number;
   dice: number[];
@@ -88,6 +90,7 @@ export function viewFor(state: GameState, seat: number): GameView {
       complete: emptySlots(player.sheet, options).length === 0,
     })),
     current: state.current,
+    first: state.first ?? 0,
     turn: state.turn,
     turns: slots.length,
     dice: [...state.dice],

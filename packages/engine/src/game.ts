@@ -96,24 +96,37 @@ function emptyPlayer(options: RoomOptions): PlayerState {
 export interface CreateOptions {
   playerCount: number;
   options?: unknown;
+  /**
+   * Le siège qui ouvre la partie (0 par défaut). Le serveur le tire au sort à
+   * la première partie, puis le fait tourner à chaque revanche : l'hôte
+   * n'a pas à commencer à chaque fois.
+   */
+  firstSeat?: number;
 }
 
 /** Une partie neuve, plus l'évènement d'ouverture du premier tour (R139a). */
-export function createGame({ playerCount, options }: CreateOptions, _rng?: Rng): GameStep {
+export function createGame(
+  { playerCount, options, firstSeat = 0 }: CreateOptions,
+  _rng?: Rng,
+): GameStep {
   if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 6) {
     throw new RangeError('Une partie de Yams se joue de 2 à 6 joueurs');
+  }
+  if (!Number.isInteger(firstSeat) || firstSeat < 0 || firstSeat >= playerCount) {
+    throw new RangeError('Le premier joueur doit être assis à la table');
   }
   const clean = sanitizeOptions(options);
   const state: GameState = {
     options: clean,
     players: Array.from({ length: playerCount }, () => emptyPlayer(clean)),
-    current: 0,
+    current: firstSeat,
+    first: firstSeat,
     turn: 1,
     dice: [],
     rolls: 0,
     over: false,
   };
-  return { state, events: [{ type: 'turn-started', seat: 0, turn: 1 }] };
+  return { state, events: [{ type: 'turn-started', seat: firstSeat, turn: 1 }] };
 }
 
 function requireLive(state: GameState): void {
@@ -253,7 +266,7 @@ function applyScore(state: GameState, slot: Slot): GameStep {
     };
   }
 
-  const { seat: next, wrapped } = nextSeat(seat, players.length);
+  const { seat: next, wrapped } = nextSeat(seat, players.length, state.first ?? 0);
   const turn = wrapped ? state.turn + 1 : state.turn;
   events.push({ type: 'turn-started', seat: next, turn });
 

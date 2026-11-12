@@ -422,3 +422,24 @@ describe('partie complète (R100 à R105, R169)', () => {
     }
   });
 });
+
+describe('le premier joueur', () => {
+  it('peut être un autre siège que 0, et ouvre alors chaque tour', () => {
+    const created = createGame({ playerCount: 3, options: DEFAULT_OPTIONS, firstSeat: 2 });
+    expect(created.events).toEqual([{ type: 'turn-started', seat: 2, turn: 1 }]);
+    let state = created.state;
+    const seeded = createSeededRng(3);
+    const order: [number, number][] = [];
+    for (const slot of ['chance', 'as', 'deux', 'trois'] as const) {
+      order.push([state.current, state.turn]);
+      state = applyAction(state, { type: 'roll', keep: [false, false, false, false, false] }, seeded).state;
+      state = applyAction(state, { type: 'score', slot }, seeded).state;
+    }
+    expect(order).toEqual([[2, 1], [0, 1], [1, 1], [2, 2]]);
+    expect(viewFor(state, 0).first).toBe(2);
+  });
+
+  it('refuse un premier joueur qui n’est pas assis', () => {
+    expect(() => createGame({ playerCount: 2, firstSeat: 2 })).toThrow(RangeError);
+  });
+});

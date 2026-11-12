@@ -138,6 +138,13 @@ export interface GameState {
   players: PlayerState[];
   /** Siège dont c'est le tour. */
   current: number;
+  /**
+   * Siège qui a ouvert la partie, et qui ouvre donc chaque tour.
+   *
+   * Facultatif pour relire les parties enregistrées avant son ajout : absent,
+   * c'est le siège 0, comme alors.
+   */
+  first?: number;
   /** Numéro du tour, à partir de 1 (R2). */
   turn: number;
   /** Main courante, vide tant que le tour n'a pas commencé. */

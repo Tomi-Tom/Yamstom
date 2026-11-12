@@ -221,10 +221,19 @@ export function totalsOf(players: readonly PlayerState[], options: RoomOptions):
   return players.map((player) => totalFor(player, options));
 }
 
-/** Le siège qui joue après celui-ci, et le tour associé. */
-export function nextSeat(current: number, count: number): { seat: number; wrapped: boolean } {
+/**
+ * Le siège qui joue après celui-ci, et si l'on change de tour.
+ *
+ * Le tour change quand la main revient au premier joueur de la partie, qui
+ * n'est pas forcément le siège 0 (tiré au sort, puis alterné à la revanche).
+ */
+export function nextSeat(
+  current: number,
+  count: number,
+  first = 0,
+): { seat: number; wrapped: boolean } {
   const seat = (current + 1) % count;
-  return { seat, wrapped: seat === 0 };
+  return { seat, wrapped: seat === first };
 }
 
 export function playerAt(players: readonly PlayerState[], seat: number): PlayerState {
