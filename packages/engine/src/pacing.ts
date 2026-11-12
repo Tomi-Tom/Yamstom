@@ -17,8 +17,9 @@
  * (`_suivi/rapports/yamstom-audit-regles.md`, « Tableau moment → durée »).
  */
 
+import { isPlayableSlot } from './rules.js';
 import { isFull, isYams } from './score.js';
-import { DICE_COUNT, type GameEvent } from './types.js';
+import { DICE_COUNT, type GameEvent, type RoomOptions, type Sheet } from './types.js';
 
 /** Le lancer, dé par dé. */
 export const DICE_PACE = {
@@ -105,6 +106,49 @@ export function comboOf(dice: readonly number[]): Combo | null {
 }
 
 /**
+ * La belle main d'une main, et si sa case est encore libre chez qui l'a tirée.
+ *
+ * `fresh` permet de doser la fête : un full tombé quand la case full est déjà
+ * remplie mérite un clin d'œil, pas un feu d'artifice. Un Yams se fête
+ * toujours.
+ */
+export interface ComboInfo {
+  name: Combo;
+  fresh: boolean;
+}
+
+export function comboInfo(
+  dice: readonly number[],
+  sheet: Sheet,
+  options: RoomOptions,
+): ComboInfo | null {
+  const name = comboOf(dice);
+  if (name === null) return null;
+  return { name, fresh: isPlayableSlot(name, options) && sheet[name] === undefined };
+}
+
+/**
+ * Quand montrer le résultat d'un jet, et combien de temps le fêter.
+ *
+ * Tout arrive d'un bloc par le réseau : la main, l'aperçu des cases, la belle
+ * main. Le client ne doit rien en montrer pendant le roulis — ni chiffre dans
+ * la grille, ni bandeau — mais seulement quand le dernier dé se pose, à
+ * `landsAtMs` du début du battement. La fête dure ensuite `celebrateMs`.
+ */
+export function rollReveal(
+  event: Extract<GameEvent, { type: 'dice-rolled' }>,
+  watcher?: number,
+): { landsAtMs: number; combo: Combo | null; celebrateMs: number } {
+  const combo = comboOf(event.dice);
+  const showsKeep = event.rollIndex > 1 && event.seat !== watcher && event.kept.some(Boolean);
+  return {
+    landsAtMs: (showsKeep ? DICE_PACE.keep : 0) + THROW_MS,
+    combo,
+    celebrateMs: combo ? COMBO_MS[combo] : 0,
+  };
+}
+
+/**
  * Durée d'un jet à l'écran, garde et accent compris.
  *
  * `watcher` est le siège qui regarde : son propre jet n'a pas de battement de
@@ -115,9 +159,8 @@ export function rollHold(
   event: Extract<GameEvent, { type: 'dice-rolled' }>,
   watcher?: number,
 ): number {
-  const showsKeep = event.rollIndex > 1 && event.seat !== watcher && event.kept.some(Boolean);
-  const combo = comboOf(event.dice);
-  return (showsKeep ? DICE_PACE.keep : 0) + THROW_MS + (combo ? COMBO_MS[combo] : 0);
+  const { landsAtMs, celebrateMs } = rollReveal(event, watcher);
+  return landsAtMs + celebrateMs;
 }
 
 /** Durée de pose d'un évènement pour ce spectateur. */

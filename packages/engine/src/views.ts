@@ -8,6 +8,7 @@
  */
 
 import { emptySlots, previewFor, slotsFor, totalsOf, upperTotal, winnersOf, writableSlots } from './rules.js';
+import { comboInfo, type ComboInfo } from './pacing.js';
 import { MAX_ROLLS, type GameState, type RoomOptions, type Sheet, type Slot } from './types.js';
 
 export interface PlayerView {
@@ -63,6 +64,15 @@ export interface GameView {
   preview: Partial<Record<Slot, number>>;
   /** Le siège auquel `preview` s'applique : celui qui a la main. */
   previewSeat: number;
+  /**
+   * La belle main sur la table (Yams, grande suite, carré, full, petite suite,
+   * brelan), et si sa case est encore libre chez celui qui a la main.
+   *
+   * Comme `preview`, elle arrive en même temps que le jet : le client ne doit
+   * la montrer qu'une fois les dés posés (`rollReveal` dans pacing.ts), sans
+   * quoi elle dévoile le résultat pendant le roulis.
+   */
+  combo: ComboInfo | null;
 }
 
 export function viewFor(state: GameState, seat: number): GameView {
@@ -110,5 +120,8 @@ export function viewFor(state: GameState, seat: number): GameView {
     preview:
       active !== undefined ? previewFor(active.sheet, state.dice, options, state.rolls) : {},
     previewSeat: state.current,
+    combo: active !== undefined && state.dice.length > 0
+      ? comboInfo(state.dice, active.sheet, options)
+      : null,
   };
 }

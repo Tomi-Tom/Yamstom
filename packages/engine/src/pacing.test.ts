@@ -6,12 +6,17 @@ import {
   EVENT_HOLD,
   THROW_MS,
   YAMS_SCORED_MS,
+  comboInfo,
   comboOf,
   displayHold,
+  rollReveal,
   rollHold,
   thinkingDelay,
 } from './pacing.js';
+import { createGame } from './game.js';
+import { DEFAULT_OPTIONS } from './rules.js';
 import type { GameEvent } from './types.js';
+import { viewFor } from './views.js';
 
 type Rolled = Extract<GameEvent, { type: 'dice-rolled' }>;
 const rolled = (dice: number[], rollIndex = 1, seat = 1, kept = [false, false, false, false, false]): Rolled => ({
@@ -84,5 +89,32 @@ describe('la réflexion des robots', () => {
     expect(thinkingDelay('reroll', () => 0.5)).toBe(900);
     expect(thinkingDelay('score', () => 0.5)).toBe(1000);
     expect(thinkingDelay('score', () => 0.9999)).toBeLessThan(1150);
+  });
+});
+
+describe('ce que le client a pour fêter un jet (sans le dévoiler)', () => {
+  it('rollReveal dit quand le dernier dé se pose, et combien de temps fêter', () => {
+    expect(rollReveal(rolled([4, 4, 4, 4, 4]))).toEqual({ landsAtMs: THROW_MS, combo: 'yams', celebrateMs: 700 });
+    const keep = [true, true, false, false, false];
+    expect(rollReveal(rolled([1, 2, 3, 4, 5], 2, 1, keep), 0)).toEqual({
+      landsAtMs: DICE_PACE.keep + THROW_MS,
+      combo: 'grandeSuite',
+      celebrateMs: 350,
+    });
+  });
+
+  it('comboInfo dit si la case de la belle main est encore libre', () => {
+    expect(comboInfo([3, 3, 5, 5, 5], {}, DEFAULT_OPTIONS)).toEqual({ name: 'full', fresh: true });
+    expect(comboInfo([3, 3, 5, 5, 5], { full: 25 }, DEFAULT_OPTIONS)).toEqual({ name: 'full', fresh: false });
+    // En grille courte, la case full n'existe pas.
+    expect(comboInfo([3, 3, 5, 5, 5], {}, { ...DEFAULT_OPTIONS, grilleRapide: true })?.fresh).toBe(false);
+    expect(comboInfo([1, 1, 3, 5, 6], {}, DEFAULT_OPTIONS)).toBeNull();
+  });
+
+  it('la vue porte la belle main de celui qui a la main', () => {
+    const state = createGame({ playerCount: 2 }).state;
+    expect(viewFor(state, 1).combo).toBeNull();
+    const rolledState = { ...state, dice: [6, 6, 6, 6, 6], rolls: 1 };
+    expect(viewFor(rolledState, 1).combo).toEqual({ name: 'yams', fresh: true });
   });
 });
