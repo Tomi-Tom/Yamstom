@@ -361,9 +361,13 @@ function DieBase({
       current.consumed = true;
     }
     cancel(throwRef.current);
+    // Le dé se pose à l'heure que le moteur a comptée (`rollReveal`), même
+    // s'il a dû finir de monter : le ramassage est pris sur le vol, pas
+    // ajouté après. Sinon un robot pourrait relancer avant qu'il soit posé.
+    const flight = Math.max(Math.round(TUMBLE_MS * 0.6), duration - delay);
     const running = play(
       target,
-      throwMotion({ from, to, seed, duration, spin }),
+      throwMotion({ from, to, seed, duration: flight, spin }),
       THROW_STEP_MS,
       delay,
       fromCup && airborne === null,
@@ -488,6 +492,7 @@ function DieBase({
       role="switch"
       aria-checked={kept}
       aria-label={label}
+      data-roll={rollId}
       disabled={!interactive}
       onClick={() => onToggle(index)}
       // Gardé, le dé descend sur le bord du tapis, dans sa colonne : il ne

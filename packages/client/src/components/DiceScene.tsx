@@ -292,6 +292,8 @@ export function DiceScene({
       {/* Les cinq positions, dans un ordre qui ne bouge jamais de la partie (R23). */}
       <div
         data-testid="tapis-des"
+        data-roll-id={rollId}
+        data-settled={settledRollId}
         className={`dice-table${combo === null ? '' : ` is-festive combo-${combo}`}`}
       >
         {POSITIONS.map((index) => (
