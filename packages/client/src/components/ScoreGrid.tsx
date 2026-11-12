@@ -245,7 +245,7 @@ export function ScoreGrid({
     tone: 'discret' | 'fort',
     detail?: string,
   ) => (
-    <tr key={label}>
+    <tr key={label} className="sum-row">
       <th
         scope="row"
         className={`${NAME_COL} py-1.5 pr-2 pl-3 text-left whitespace-nowrap`}
@@ -311,7 +311,22 @@ export function ScoreGrid({
       coupait la première ligne sur un écran où tout tenait.
     */
     <div className={docked ? '' : 'overflow-x-auto'}>
-      <table className="w-full border-collapse text-sm">
+      {/*
+        Colonnes de largeur fixe : `table-layout: fixed` et un `colgroup` où
+        chaque joueur a la même part. En disposition automatique, la colonne de
+        celui qui joue s'élargissait (116 → 270 px à quatre) et toute la grille
+        sautait à chaque passage de main (audit de la table, § 2.2).
+      */}
+      <table
+        className="score-table w-full table-fixed border-collapse text-sm"
+        style={{ minWidth: `calc(${NAME_WIDTH} + ${String(columns.length)} * 3.25rem)` }}
+      >
+        <colgroup>
+          <col style={{ width: NAME_WIDTH }} />
+          {columns.map((column) => (
+            <col key={column.seat} />
+          ))}
+        </colgroup>
         <caption className="sr-only">
           Grille de score : les treize cases en lignes, les joueurs en colonnes, dans
           l’ordre des sièges. Les cases vides de votre colonne portent ce que la main
@@ -351,7 +366,7 @@ export function ScoreGrid({
                       .join(', '),
                   }}
                 >
-                  <span className="flex min-w-[3.25rem] flex-col items-center gap-0.5">
+                  <span className="col-head flex min-w-0 flex-col items-center gap-0.5">
                     <span
                       className={`motif motif-${column.identity.motif} grid size-6 place-items-center rounded-full text-[10px] font-bold`}
                       style={{
@@ -364,7 +379,7 @@ export function ScoreGrid({
                       <span className="relative z-(--z-mark)">{column.identity.mark}</span>
                     </span>
                     <span
-                      className="max-w-[5.5rem] truncate text-[11px] font-bold"
+                      className="max-w-full truncate text-[11px] font-bold"
                       style={{ color: column.identity.shade }}
                     >
                       {column.name}
@@ -376,14 +391,20 @@ export function ScoreGrid({
                       prenait pour des scores, ou pour un conseil. C'est ni
                       l'un ni l'autre : c'est ce que cette main-là donnerait.
                     */}
-                    {column.seat === game.previewSeat && !game.over && (
-                      <span
-                        className="text-center text-[9px] leading-tight"
-                        style={{ color: 'var(--ink-lo)' }}
-                      >
-                        ce que cette main donnerait
-                      </span>
-                    )}
+                    {/* La ligne est réservée dans toutes les colonnes : sans
+                        quoi l'en-tête gagnait une ligne chez celui qui joue, et
+                        toute la grille descendait d'un cran à chaque tour. */}
+                    <span
+                      className="max-w-full truncate text-center text-[10px] leading-tight"
+                      style={{
+                        color: 'var(--ink-lo)',
+                        visibility:
+                          column.seat === game.previewSeat && !game.over ? 'visible' : 'hidden',
+                      }}
+                      aria-hidden={column.seat === game.previewSeat && !game.over ? undefined : true}
+                    >
+                      ce que sa main donnerait
+                    </span>
                     {/*
                       L'avancement de la colonne, en clair. Compter les cases
                       pleines à l'œil sur treize lignes est le genre de calcul

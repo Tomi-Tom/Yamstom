@@ -776,8 +776,8 @@ button:not(:disabled) {
   width: 100%;
   /* Même hauteur que la case qu'il désigne : la ligne entière devient une
      cible, et l'explication s'ouvre sans viser les treize pixels du texte. */
-  min-height: 2.75rem;
-  padding: 0.4rem 0;
+  min-height: var(--row, 2.75rem);
+  padding: 0;
   border: 0;
   background: none;
   color: inherit;
@@ -1359,5 +1359,68 @@ button:not(:disabled) {
   .yams-shake,
   .row-celebre {
     animation: none;
+  }
+}
+
+/* ======================================================================
+   La grille entière sur un écran 16:9
+   ====================================================================== */
+
+/**
+ * La hauteur d'une case suit l'écran.
+ *
+ * Treize lignes de 44 px, deux sous-totaux, l'en-tête et le total font 773 px :
+ * en 1440 × 810 il en manquait 191, en 1280 × 720, 281 — Full, suites, Yams,
+ * Chance et Total passaient sous le pli au moment précis de choisir sa case
+ * (audit de la table, § 3). La table mesure la place que la colonne laisse à
+ * la grille et pose `--row` (entre 26 et 44 px) ; à la souris, 26 px restent
+ * une cible confortable. Au doigt, la grille garde ses 44 px et défile.
+ */
+.cell-box {
+  height: var(--row, 2.75rem);
+}
+
+/**
+ * La colonne des dés sur grand écran : assez large pour cinq dés d'un
+ * dixième d'écran, et la scène qui la remplit.
+ */
+.desk-dice-col {
+  width: clamp(28rem, 38vw, 47rem);
+}
+
+.dice-scene--roomy {
+  flex: 1 0 auto;
+}
+
+.dice-scene--roomy .dice-table {
+  /* 98 px en 1920 × 1080, 73 en 1440 × 810, 65 en 1280 × 720. */
+  --die: clamp(46px, min(5.1vw, 9.4vh), 104px);
+  margin-block: auto;
+}
+
+/*
+ * Écran de bureau bas (1440 × 810, 1280 × 720) : on reprend la hauteur sur
+ * l'habillage — bandeau, en-têtes de colonne, sous-totaux, écarts — avant de
+ * la prendre aux cases. Le nom et la pastille du joueur passent sur une ligne.
+ */
+@media (min-width: 1024px) and (max-height: 900px) {
+  .table-main {
+    gap: 0.5rem;
+  }
+
+  .table-head {
+    padding-block: 0.3rem;
+  }
+
+  .col-head {
+    flex-flow: row wrap;
+    justify-content: center;
+    column-gap: 0.35rem;
+    row-gap: 0;
+  }
+
+  .sum-row > th,
+  .sum-row > td {
+    padding-block: 0.15rem;
   }
 }

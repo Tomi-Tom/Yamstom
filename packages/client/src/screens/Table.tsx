@@ -27,7 +27,7 @@
  */
 
 import { BoutonSon } from '@tombp/arcade';
-import { useCallback, useEffect, useState, type JSX } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 
 import {
   DEFAULT_OPTIONS,
@@ -132,6 +132,39 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
       window.removeEventListener('orientationchange', onResize);
     };
   }, []);
+
+  /* --- La grille entière à l'écran ------------------------------------- */
+
+  /*
+    La hauteur des cases suit la place que la colonne laisse à la grille : on
+    mesure ce que la table prend hors des treize lignes (en-tête, sous-totaux,
+    total), et l'on partage le reste. Au doigt, on ne descend pas sous 44 px :
+    la grille défile, c'est prévu.
+  */
+  const gridBox = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const box = gridBox.current;
+    if (box === null || coarse || typeof ResizeObserver === 'undefined') return;
+    const fit = () => {
+      const table = box.querySelector('table');
+      const rows = box.querySelectorAll('tr.row-slot');
+      if (table === null || rows.length === 0) return;
+      const current = (rows[0] as HTMLElement).getBoundingClientRect().height;
+      const fixed = table.getBoundingClientRect().height - current * rows.length;
+      // Ce qui suit la grille dans le même cadre (jauge, résumé des adversaires).
+      const last = box.lastElementChild;
+      const extra =
+        last === null ? 0 : last.getBoundingClientRect().bottom - table.getBoundingClientRect().bottom;
+      const free = box.clientHeight - fixed - Math.max(0, extra) - 2;
+      const row = Math.max(26, Math.min(44, Math.floor(free / rows.length)));
+      // La bordure basse de la ligne (1 px) est comptée dans la ligne.
+      box.style.setProperty('--row', `${String(row - 1)}px`);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    return () => observer.disconnect();
+  });
 
   /* --- La sortie, qui se demande deux fois ------------------------------- */
 
@@ -334,11 +367,11 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
   return (
     <div className={`desk ${docked ? 'desk--docked' : 'min-h-full overflow-auto p-3'}`}>
       <main
-        className={`relative z-(--z-page) mx-auto flex w-[min(76rem,100%)] flex-col gap-3 ${
-          docked ? 'h-full min-h-0' : ''
-        }`}
+        className={`relative z-(--z-page) mx-auto flex ${
+          roomy ? 'w-[min(112rem,100%)]' : 'w-[min(76rem,100%)]'
+        } table-main flex-col gap-3 ${docked ? 'h-full min-h-0' : ''}`}
       >
-        <header className="sheet flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
+        <header className="table-head sheet flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
           {/*
             Sur téléphone, le bandeau se réduit au code et aux deux commandes.
 
@@ -440,14 +473,11 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
             className={
               docked
                 ? sideBySide
-                  ? /* `justify-end` : la colonne fait déjà toute la hauteur — elle
-                       s'étire avec sa rangée — mais son contenu s'arrêtait en haut
-                       et laissait sous la jauge une bande de tapis de deux cent
-                       soixante pixels (capture 42 de l'audit), pendant que la
-                       grille, elle, était coupée. Les dés descendent au bas de la
-                       colonne, là où la main les prend, et le vide remonte sous la
-                       lampe où il se lit comme de l'air. */
-                    `order-2 flex ${roomy ? 'w-[28rem]' : 'w-[21rem]'} shrink-0 flex-col justify-end gap-3 overflow-y-auto overscroll-contain`
+                  ? /* Sur grand écran, la scène des dés prend la place du tapis
+                       vide : elle remplit le haut de sa colonne, et la jauge vient
+                       dessous. La colonne laissait 483 px de feutre nu au-dessus
+                       de dés de 58 px en 1920 × 1080 (audit de la table, § 3). */
+                    `order-2 flex ${roomy ? 'desk-dice-col' : 'w-[21rem]'} shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain`
                   : 'order-2 shrink-0'
                 : 'flex flex-col gap-3'
             }
@@ -461,8 +491,9 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
               />
             ) : (
               <DiceScene
+                roomy={roomy}
                 game={game}
-                activeName={nameAtSeat(room, game.current)}
+                nameOf={(seat) => nameAtSeat(room, seat)}
                 mulliganLeft={(game.players[game.seat]?.mulligans ?? 0) > 0}
                 armedNotice={armedNotice}
               />
@@ -500,7 +531,10 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
             {/* Amarrée, c'est cette enveloppe qui défile — et elle seule dans
                 tout l'écran. `overscroll-contain` empêche le geste de fuir vers
                 la page derrière une fois la grille au bout. */}
-            <div className={docked ? 'min-h-0 flex-1 overflow-auto overscroll-contain' : ''}>
+            <div
+              ref={gridBox}
+              className={docked ? 'min-h-0 flex-1 overflow-auto overscroll-contain' : ''}
+            >
               <ScoreGrid
                 game={game}
                 room={room}

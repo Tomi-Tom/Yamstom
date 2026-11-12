@@ -76,19 +76,22 @@ const SPIN_GIVE_UP_MS = THROW_MS + 1600;
 
 export interface DiceSceneProps {
   game: GameView;
-  /** Nom du siège qui a la main, déjà résolu par la table. */
-  activeName: string;
+  /** Nom d'un siège, résolu par la table. */
+  nameOf: (seat: number) => string;
   /** Le quatrième lancer est encore disponible, d'après la vue du moteur. */
   mulliganLeft: boolean;
   /** Phrase de l'armement en cours, qui prend la place de « Choisissez une case ». */
   armedNotice: string | null;
+  /** Grand écran : la scène remplit sa colonne et les dés grandissent. */
+  roomy?: boolean;
 }
 
 export function DiceScene({
   game,
-  activeName,
+  nameOf,
   mulliganLeft,
   armedNotice,
+  roomy = false,
 }: DiceSceneProps): JSX.Element {
   const shownDice = useStore((state) => state.shownDice);
   const shownKept = useStore((state) => state.shownKept);
@@ -248,13 +251,18 @@ export function DiceScene({
     barRef.current?.focus({ preventScroll: true });
   }, [game.rolls, game.myTurn]);
 
-  const identity = seatOf(rollingSeat ?? game.current);
+  // La scène parle de la main qu'elle montre : la couleur, l'initiale et le nom
+  // suivent le même siège. Le nom suivait l'état du serveur, déjà passé au
+  // suivant, pendant que la couleur et les dés restaient ceux du précédent.
+  const shownSeat = rollingSeat ?? game.current;
+  const identity = seatOf(shownSeat);
+  const activeName = nameOf(shownSeat);
   const glowing = combo === null ? null : comboDice(shownDice, combo);
 
   return (
     <section
       aria-label="Les dés"
-      className="dice-scene card relative flex flex-col gap-3 p-4"
+      className={`dice-scene card relative flex flex-col gap-3 p-4${roomy ? ' dice-scene--roomy' : ''}`}
       style={{
         background: `linear-gradient(180deg, ${identity.wash}, transparent 55%), color-mix(in srgb, var(--paper-mine) 78%, transparent)`,
         boxShadow: `inset 0 0 0 2px ${identity.color}, var(--lift-1)`,
@@ -269,7 +277,7 @@ export function DiceScene({
             <span className="relative z-(--z-mark)">{identity.mark}</span>
           </span>
           <span style={{ color: identity.shade }}>
-            {game.myTurn ? 'À vous' : activeName}
+            {shownSeat === game.seat ? 'À vous' : activeName}
           </span>
         </span>
         <span className="tnum text-[11px] font-semibold" style={{ color: 'var(--ink-lo)' }}>
@@ -327,7 +335,7 @@ export function DiceScene({
       <div ref={barRef} tabIndex={-1} className="outline-none">
       <ActionBar
         game={game}
-        activeName={activeName}
+        activeName={nameOf(game.current)}
         canRoll={canRoll}
         reroll={reroll}
         mulliganOffer={mulliganOffer}

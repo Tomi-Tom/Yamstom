@@ -24,7 +24,7 @@ describe('<DiceScene /> — le gobelet', () => {
     const game = vueFraiche();
     // `firstRollStuck` reste faux : l'envoi est en vol, pas en panne.
     render(
-      <DiceScene game={game} activeName="Alice" mulliganLeft={false} armedNotice={null} />,
+      <DiceScene game={game} nameOf={() => "Alice"} mulliganLeft={false} armedNotice={null} />,
     );
 
     expect(game.myTurn).toBe(true);
@@ -34,7 +34,7 @@ describe('<DiceScene /> — le gobelet', () => {
 
   it('le tapis encaisse à l’atterrissage d’un jet', () => {
     render(
-      <DiceScene game={vueFraiche()} activeName="Alice" mulliganLeft={false} armedNotice={null} />,
+      <DiceScene game={vueFraiche()} nameOf={() => "Alice"} mulliganLeft={false} armedNotice={null} />,
     );
 
     // C'est le tapis qui reçoit le choc : le dé et son ombre bougeaient déjà,

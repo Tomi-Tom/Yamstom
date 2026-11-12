@@ -65,12 +65,23 @@ describe('<Table /> — le bureau', () => {
 
   // jsdom rend dans une fenêtre de 1024×768 : c'est exactement le format
   // « bureau » du calcul d'amarrage, celui que l'audit a capturé (capture 42).
-  it('la colonne des dés ne laisse pas de vide sous elle en bureau', () => {
+  it('en bureau, la scène des dés remplit sa colonne au lieu d’y laisser du tapis vide', () => {
     const { room } = seed(2);
     render(<Table room={room} />);
 
     const colonne = screen.getByTestId('colonne-des');
-    expect(colonne.className).toMatch(/justify-end/);
+    expect(colonne.className).toMatch(/desk-dice-col/);
+    expect(document.querySelector('.dice-scene--roomy')).toBeInTheDocument();
+  });
+
+  it('donne à chaque joueur une colonne de largeur fixe, qui ne saute pas au passage de main', () => {
+    const { room } = seed(3);
+    render(<Table room={room} />);
+
+    const table = document.querySelector('table');
+    expect(table).toHaveClass('table-fixed');
+    // La colonne des noms, puis une colonne par joueur, sans largeur propre.
+    expect(table?.querySelectorAll('colgroup col')).toHaveLength(4);
   });
 
   it('le siège actif porte un halo qui glisse, aucun voile plein écran', () => {

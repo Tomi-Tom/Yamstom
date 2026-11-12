@@ -240,10 +240,6 @@ export function ScoreCell({
         borderColor: 'var(--rule)',
         background: surface,
         boxShadow: shadow === '' ? undefined : shadow,
-        // Une colonne de score ne descend pas sous trois chiffres et demi : en
-        // dessous, le tableau se comprime au lieu de défiler, et les en-têtes
-        // collants ne servent plus à rien.
-        minWidth: '3.25rem',
       }}
     >
       {live ? (
@@ -254,17 +250,13 @@ export function ScoreCell({
           // Repère lu par l'annulation au clic : sans lui, le clic de
           // confirmation s'annulerait lui-même avant d'être traité.
           data-armed={armed ? 'true' : undefined}
-          className={`grid h-11 w-full min-w-[3.25rem] place-items-center${
-            hatched ? ' cell-hatched' : ''
-          }`}
+          className={`cell-box grid w-full place-items-center${hatched ? ' cell-hatched' : ''}`}
         >
           {content}
         </button>
       ) : (
         <span
-          className={`grid h-11 w-full min-w-[3.25rem] place-items-center${
-            hatched ? ' cell-hatched' : ''
-          }`}
+          className={`cell-box grid w-full place-items-center${hatched ? ' cell-hatched' : ''}`}
         >
           {content}
         </span>
