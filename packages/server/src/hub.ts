@@ -94,6 +94,10 @@ const HANDLERS: Record<string, Handler> = {
     await manager.leave(id);
     return null;
   },
+  'room:resume': async ({ manager, id }) => {
+    await manager.resume(id);
+    return null;
+  },
   // Le siège de l'auteur vient de la session, jamais du message : un client ne
   // peut pas jouer à la place d'un autre.
   'game:roll': async ({ manager, id, payload }) => {

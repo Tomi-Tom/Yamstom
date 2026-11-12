@@ -232,6 +232,13 @@ export function createYamstomServer(): HttpServer {
       });
     });
 
+    socket.on('room:resume', (_payload, ack) => {
+      handle(ack, async () => {
+        await manager.resume(socket.id);
+        return null;
+      });
+    });
+
     // Les deux actions de jeu. Le siège de l'auteur vient de la session, jamais
     // du message : un client ne peut pas jouer à la place d'un autre.
     socket.on('game:roll', (payload, ack) => {
