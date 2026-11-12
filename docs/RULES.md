@@ -14,7 +14,12 @@ tour, une grille de treize cases à remplir. Le plus haut total gagne.
 - **R1** — Une partie oppose de 2 à 6 joueurs. Chaque joueur occupe un **siège**
   (`seat`), numéroté de `0` à `n-1`. L'ordre des sièges est l'ordre de jeu.
 - **R2** — Un **tour** (`turn`) est numéroté à partir de `1`. Au tour `t`, tous les
-  sièges jouent une fois, dans l'ordre `0, 1, … n-1`.
+  sièges jouent une fois, dans l'ordre croissant des sièges **à partir du premier
+  joueur** `first` : `first, first+1, … n-1, 0, … first-1`. Le tour change quand la main
+  revient à `first`.
+- **R2a** — Le moteur reçoit `first` à la création (`0` par défaut). Le serveur le
+  **tire au sort** à la première partie d'une table, puis le fait **tourner d'un siège**
+  à chaque revanche : l'hôte ne commence pas à tous les coups.
 - **R3** — Un **dé** est un entier de `1` à `6`. Une **main** est un tableau de cinq
   dés. La position des dés dans le tableau est stable (voir R23).
 - **R4** — Une **case** (`Slot`) est l'un des treize identifiants de la §5. Une case
@@ -31,7 +36,8 @@ tour, une grille de treize cases à remplir. Le plus haut total gagne.
   rien faire d'autre avant d'avoir lancé (R81).
 - **R11** — Après un lancer, le joueur peut **garder** autant de dés qu'il veut
   (de zéro à cinq) et **relancer** les autres.
-- **R12** — Un tour comporte **au plus trois lancers**. Jamais quatre (R71).
+- **R12** — Un tour comporte **au plus trois lancers**. Seule exception : le
+  quatrième lancer de l'option `mulligan`, une fois par partie et par joueur (R182).
 - **R13** — Le joueur **doit** terminer son tour en inscrivant un résultat dans une
   case encore vide de sa grille, **même si ce résultat vaut zéro**. On ne passe jamais
   son tour.
@@ -193,7 +199,8 @@ dés, jamais de leur ordre).
 
 - **R61** — Condition : au moins une face apparaît **au moins 3 fois**.
 - **R62** — Score si la condition est remplie : la **somme des CINQ dés**, pas
-  seulement celle du brelan.
+  seulement celle du brelan. Option `brelanCarreFrancais` : la somme des trois dés du
+  brelan seulement (R180).
 - **R63** — Sinon : **0**.
 - **R64** — Un **carré est aussi un brelan**, et un **Yams est aussi un brelan** :
   « au moins 3 » se lit littéralement.
@@ -210,7 +217,8 @@ dés, jamais de leur ordre).
 
 - **R65** — Condition : au moins une face apparaît **au moins 4 fois**.
 - **R66** — Score : la **somme des CINQ dés**. Le cinquième dé compte, même s'il ne
-  fait pas partie du carré.
+  fait pas partie du carré. Option `brelanCarreFrancais` : les quatre dés du carré
+  seulement (R180).
 - **R67** — Sinon : **0**.
 - **R68** — Un **Yams est aussi un carré**.
 
@@ -280,9 +288,10 @@ dés, jamais de leur ordre).
 ### 5.8 `yams` — cinq dés identiques
 
 - **R83** — Condition : les cinq dés montrent la même face.
-- **R84** — Score fixe : **50 points**, quelle que soit la face.
+- **R84** — Score fixe : **50 points**, quelle que soit la face — **100** avec
+  l'option `yamsSec` si le Yams est tombé au premier lancer (R181).
 - **R85** — Sinon : **0**.
-- **R86** — Un Yams inscrit dans `yams` vaut 50, jamais 5×face.
+- **R86** — Un Yams inscrit dans `yams` vaut 50 (ou 100, R181), jamais 5×face.
 
 | main | score | commentaire |
 |---|---|---|
@@ -315,7 +324,7 @@ dés, jamais de leur ordre).
 - **R104** — En cas d'égalité parfaite entre les meilleurs totaux, la **victoire est
   partagée** : `winners` contient tous les sièges à égalité, triés par numéro de siège
   croissant. Aucun départage par la partie haute, par le nombre de Yams ou par l'ordre
-  de jeu.
+  de jeu — sauf si la table a coché `departageEgalites` (R183).
 - **R105** — `winners` contient toujours au moins un siège, et `totals` a exactement
   une entrée par siège, indexée par `seat`.
 
@@ -332,6 +341,11 @@ sont figées pour toute la durée de la partie (DECISIONS D8).
 | `yamsJoker` | Yams supplémentaire : 100 points | `false` | Bonus de 100 points et joker en partie basse. |
 | `grilleRapide` | Grille courte | `false` | Retire `chance` et `full`. Onze cases. |
 | `ordreLibre` | Inscription libre | `true` | Décoché : les cases doivent être remplies dans l'ordre. |
+| `brelanCarreFrancais` | Comptage français | `false` | Brelan et carré ne paient que leurs propres dés. |
+| `yamsSec` | Yams du premier coup | `false` | Un Yams obtenu au premier lancer vaut 100. |
+| `mulligan` | Quatrième lancer | `false` | Un lancer de plus, une seule fois par partie. |
+| `departageEgalites` | Départager les égalités | `false` | Un seul vainqueur : partie haute, puis Yams, puis siège. |
+| `tempsParTour` | Temps par tour | `45` | Secondes par tour : 0 (sans limite), 30, 45, 60, 90, 120. |
 
 ### 7.1 `bonusSuperieur`
 
@@ -354,7 +368,7 @@ sont figées pour toute la durée de la partie (DECISIONS D8).
 
 - **R113** — Un **Yams supplémentaire** est un Yams obtenu alors que la case `yams`
   est **déjà remplie avec un Yams** — 50, ou 100 s'il est tombé du premier coup
-  (option `yamsSec`). Il ouvre deux droits, cumulables :
+  (option `yamsSec`, R181). Il ouvre deux droits, cumulables :
   1. **Bonus de 100 points**, ajouté au total du joueur, émis via `yams-bonus`.
   2. **Joker** : la main peut être inscrite dans n'importe quelle case **de la partie
      basse** encore vide, **à sa valeur pleine**.
@@ -409,6 +423,50 @@ Exemples, `yamsJoker` actif, case `yams` déjà remplie à 50 (ou 100 avec `yams
   joker n'agit que sur la valeur, pas sur le droit d'inscrire (DECISIONS D4).
 - **R118** — Cochée (défaut), toute case vide est inscriptible.
 
+### 7.5 `brelanCarreFrancais`
+
+- **R180** — Cochée, `brelan` vaut `3 × f` et `carre` vaut `4 × f`, où `f` est la face
+  répétée (ex. `[2,2,2,5,5]` en brelan → 6, `[3,3,3,3,6]` en carré → 12). La condition
+  ne change pas (R61, R65) ; seul le barème change.
+- **R180a** — Un Yams de `f` vaut donc `3 × f` en brelan et `4 × f` en carré.
+
+### 7.6 `yamsSec`
+
+- **R181** — Cochée, un Yams inscrit dans `yams` vaut **100** s'il est tombé au **premier
+  lancer** du tour (`rollIndex = 1`), 50 sinon. `preview` en tient compte.
+- **R181a** — Une case `yams` remplie à 100 ouvre les mêmes droits qu'à 50 : avec
+  `yamsJoker`, les Yams suivants donnent le bonus de 100 et le joker (R113, R113d).
+
+### 7.7 `mulligan`
+
+- **R182** — Cochée, chaque joueur reçoit **un** quatrième lancer pour toute la partie
+  (`PlayerView.mulligans`). Il se joue comme une relance ordinaire (`keep`, R22–R25),
+  après le troisième lancer d'un tour, et n'est consommé que s'il est joué.
+- **R182a** — Sans jeton (option décochée, ou déjà joué), un quatrième lancer est
+  illégal (R141). Jamais de cinquième lancer.
+
+### 7.8 `departageEgalites`
+
+- **R183** — Cochée, les égalités de total sont départagées : plus haute **partie
+  haute**, puis plus grand **nombre de Yams réalisés**, puis **plus petit siège**.
+  `winners` ne contient alors qu'un siège.
+
+### 7.9 `tempsParTour`
+
+- **R184** — Durée en secondes laissée à chacun pour **tout son tour** (lancers et
+  inscription), prise dans `0, 30, 45, 60, 90, 120` ; toute autre valeur retombe sur 45.
+  `0` = pas de limite. L'option ne change pas les règles, seulement le rythme.
+- **R184a** — L'échéance est fixée **une fois** quand le tour commence (après
+  l'affichage des évènements qui l'ouvrent) et ne bouge plus : ni un lancer, ni une
+  reconnexion ne la remettent à plein. À l'expiration, le tour est joué d'office (R151).
+- **R184b** — Si le joueur qui a la main se déconnecte, la table **attend** (délai de
+  reconnexion, 60 s) et son temps restant est mis de côté, puis lui est rendu à son
+  retour. Un joueur déconnecté **hors de son tour** ne fige rien.
+- **R184c** — Après **deux** tours joués d'office d'affilée (ou, sans limite, 5 min sans
+  rien faire sur son tour), un robot joue à la place du joueur ; il reprend la main en
+  jouant, en revenant ou par `room:resume`. Un absent dont le délai de reconnexion est
+  écoulé est aussi remplacé par un robot.
+
 ---
 
 ## 8. Contrat du moteur
@@ -435,7 +493,8 @@ type GameEvent =
 
 - **R120** — Ces types sont **normatifs**. Aucun champ ne peut être retiré ou renommé.
 - **R121** — Dans `dice-rolled`, `dice` est la main **après** le lancer, `kept` est le
-  masque `keep` fourni par le joueur, `rollIndex` vaut `1`, `2` ou `3`.
+  masque `keep` fourni par le joueur, `rollIndex` vaut `1`, `2` ou `3` (`4` pour le
+  quatrième lancer, R182).
 - **R122** — Dans `slot-scored`, `dice` est la main au moment de l'inscription et
   `points` la valeur effectivement écrite dans la case, joker compris (R113a), hors
   bonus.
@@ -458,7 +517,7 @@ type GameEvent =
   rapporterait avec les dés courants. C'est l'aide de jeu la plus utile du Yams : elle
   doit être disponible sans instancier de partie.
 - **R135** — `scoreFor` accepte un quatrième paramètre optionnel
-  `ctx?: { jokerActive?: boolean }`. Sans lui, elle applique la règle de base ; avec
+  `ctx?: { jokerActive?: boolean; rollIndex?: number }` (`rollIndex` pour R181). Sans lui, elle applique la règle de base ; avec
   `jokerActive: true` et une main de cinq dés identiques, elle applique R113a. La
   signature à trois arguments reste valide (DECISIONS D2).
 - **R136** — `viewFor(state, seat) -> GameView`. Il n'y a **rien de secret** (R5) : la
@@ -476,7 +535,8 @@ type GameEvent =
   3. `bonus-earned` si `H` vient d'atteindre 63 (R58)
   4. puis soit `turn-started` (siège suivant), soit `game-over` si la partie est finie
      (R100). Jamais les deux.
-- **R139a** — La création de la partie émet un `turn-started` pour `{ seat: 0, turn: 1 }`.
+- **R139a** — La création de la partie émet un `turn-started` pour `{ seat: first, turn: 1 }`
+  (`first = 0` par défaut, R2a).
 - **R139b** — Aucune action n'émet d'événement si elle est illégale : `IllegalActionError`
   est levée et l'état est inchangé.
 
@@ -485,7 +545,8 @@ type GameEvent =
 Chaque cas ci-dessous lève `IllegalActionError`. L'état reste rigoureusement inchangé.
 
 - **R140** — **Jouer hors de son tour** : `actor` ≠ siège courant.
-- **R141** — **Relancer une quatrième fois** : `rollIndex` serait `4`.
+- **R141** — **Relancer une quatrième fois** : `rollIndex` serait `4`, sauf jeton de
+  quatrième lancer disponible (R182).
 - **R142** — **Garder des dés au premier lancer** : `keep` contient au moins un `true`
   alors qu'aucun lancer n'a eu lieu dans le tour (R21).
 - **R143** — **Inscrire dans une case déjà remplie**.
@@ -514,6 +575,14 @@ Chaque cas ci-dessous lève `IllegalActionError`. L'état reste rigoureusement i
   R139 (`slot-scored`, bonus éventuels, `turn-started` ou `game-over`).
 - **R153** — `turn-passed` signale donc « ce tour a été joué automatiquement », pas
   « ce tour n'a rien produit ».
+
+### 8.6 Tempo
+
+- **R154** — Les durées d'affichage (jet, garde d'un autre joueur, passage de main,
+  inscription, bonus, fête des belles mains) vivent dans un seul module,
+  `engine/src/pacing.ts`, partagé par le serveur et le client. Le serveur ne fait agir
+  un robot qu'après `displayHold(évènements)` puis un temps de réflexion
+  (`thinkingDelay`) ; le client retient l'écran pendant ces mêmes durées.
 
 ---
 
