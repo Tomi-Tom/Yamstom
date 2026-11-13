@@ -224,7 +224,8 @@ function PisteBase(props: TableAtelierProps): JSX.Element {
             envol={envol}
             interactif={d.guardOpen}
             lueurs={lueurs}
-            yams={props.yams}
+            // Le Yams se joue en grand au centre de l’écran (`FeteYams`) : les dés de la fonte restent posés.
+            yams={null}
             palier={palier === 'haut' ? 'haut' : 'moyen'}
             echelle={props.cadre.echelle}
             onToggle={d.toggleDie}

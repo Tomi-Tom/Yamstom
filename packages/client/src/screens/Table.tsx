@@ -40,7 +40,7 @@ import {
 import { OPTION_LIST, seatOf, YAMS_MS } from '../anim/tokens.js';
 import { useCadre } from '../atelier/Etabli.js';
 import { FeteYams, useYamsEnCours } from '../atelier/FeteYams.js';
-import { atelierPossible, MARBRE } from '../atelier/geometrie.js';
+import { atelierPossible } from '../atelier/geometrie.js';
 import { Carnet } from '../atelier/Carnet.js';
 import { TableAtelier } from '../atelier/TableAtelier.js';
 import { useAmbianceDeSalle } from '../audio/ambiance.js';
@@ -372,15 +372,6 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
         game={game}
         room={room}
         secousse={() => document.querySelector<HTMLElement>(atelier ? '.etabli-secousse' : '.desk')}
-        centre={
-          atelier
-            ? {
-                x: cadre.ox + (MARBRE.x + MARBRE.w / 2) * cadre.echelle,
-                y: cadre.oy + (MARBRE.y + MARBRE.h * 0.27) * cadre.echelle,
-              }
-            : undefined
-        }
-        taille={atelier ? cadre.echelle : Math.min(1, cadre.largeur / 900)}
       />
     ) : null;
 
