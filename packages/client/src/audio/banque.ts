@@ -57,6 +57,8 @@ export interface EntreeJournal {
   retard: number;
   /** Début de lecture dans le fichier, en secondes (silence de tête compris). */
   depuis: number;
+  /** Ce que l'appelant veut retrouver dans le journal (le dé d'un « roule »). */
+  marque?: string;
 }
 
 export interface OptionsJeu {
@@ -68,6 +70,8 @@ export interface OptionsJeu {
   retard?: number;
   /** Gain ajouté, en dB. */
   gainDb?: number;
+  /** Recopiée telle quelle dans le journal. */
+  marque?: string;
   /**
    * Choisit la position de lecture une fois la prise tirée : rend l'attente et
    * le début dans le fichier (secondes). Sert à caler la *fin* d'un son — l'arrêt
@@ -272,7 +276,15 @@ export function creerBanque(dep: Dependances) {
     const liste = (vivants.get(moment) ?? []).filter((v) => v.fin > ctx.currentTime);
     liste.push(vivant);
     vivants.set(moment, liste);
-    dep.journal?.({ moment, fichier: nom, t, pan, retard, depuis: position });
+    dep.journal?.({
+      moment,
+      fichier: nom,
+      t,
+      pan,
+      retard,
+      depuis: position,
+      ...(options.marque === undefined ? {} : { marque: options.marque }),
+    });
     return nom;
   }
 

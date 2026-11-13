@@ -96,6 +96,8 @@ export function secouerGobelet(pan = 0): void {
 
 /** Un dé qui se pose : quand il touche le tapis, et quand il s'arrête (secondes, depuis maintenant). */
 export interface DeQuiRoule {
+  /** La place du dé (0 à 4), pour le journal. */
+  index: number;
   contactS: number;
   arretS: number;
   pan: number;
@@ -121,6 +123,7 @@ export function jeterDes(departS: number, des: readonly DeQuiRoule[], pan = 0): 
       pan: de.pan,
       // Cinq prises qui se superposent : chacune un peu plus bas qu'un son seul.
       gainDb: -1.5,
+      marque: `de${String(de.index)}`,
       caler: ({ arretS, duree }) => {
         const finDansLeFichier = arretS ?? duree * 0.7;
         const debut = de.arretS - finDansLeFichier;

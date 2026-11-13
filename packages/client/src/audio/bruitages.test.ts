@@ -341,6 +341,7 @@ describe('déclencheurs — le magasin fait sonner la table', () => {
         },
       },
       () => horloge,
+      (travail) => travail(),
     );
   }
 

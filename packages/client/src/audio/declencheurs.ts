@@ -133,15 +133,19 @@ function surJet(etat: Etat, avant: Etat, maintenant: number): void {
     ? etat.shownKept.map((garde) => !garde)
     : new Array<boolean>(DICE_COUNT).fill(true);
   const poses = planDuJet(etat.rollId, relances, depart);
-  sons.jeterDes(
+  // L'horloge du son part de l'image où les dés partent : la scène les lance
+  // dans son effet de mise en page, et leur animation démarre à l'image
+  // suivante. Programmé ici, à la réception, le son avait 40 ms d'avance.
+  prochaineImage(() => sons.jeterDes(
     depart / 1000,
     poses.map(({ index, contactMs, arretMs }) => ({
+      index,
       contactS: contactMs / 1000,
       arretS: arretMs / 1000,
       pan: borne(pan + (index - 2) * PAN_PAR_DE),
     })),
     pan,
-  );
+  ));
 }
 
 function surGarde(etat: Etat, avant: Etat, maintenant: number): void {
@@ -179,8 +183,21 @@ function surPose(etat: Etat): void {
   else if (landing.combo === 'grandeSuite') sons.grandeSuite();
 }
 
+const imageSuivante = (travail: () => void): void => {
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => travail());
+  else travail();
+};
+
+/** Où caler le jet : à l'image suivante en jeu, tout de suite en test. */
+let prochaineImage: (travail: () => void) => void = imageSuivante;
+
 /** Écoute le magasin et fait sonner la table. Rend de quoi se débrancher. */
-export function brancherSons(source: SourceEtat, horloge: () => number = () => performance.now()): () => void {
+export function brancherSons(
+  source: SourceEtat,
+  horloge: () => number = () => performance.now(),
+  image: (travail: () => void) => void = imageSuivante,
+): () => void {
+  prochaineImage = image;
   return source.subscribe((etat, avant) => {
     const maintenant = horloge();
     if (etat.rollId > avant.rollId && etat.shownDice.length === DICE_COUNT) surJet(etat, avant, maintenant);
