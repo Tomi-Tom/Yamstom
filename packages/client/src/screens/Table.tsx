@@ -38,6 +38,11 @@ import {
 } from '@yamstom/engine';
 
 import { OPTION_LIST, seatOf, YAMS_MS } from '../anim/tokens.js';
+import { useCadre } from '../atelier/Etabli.js';
+import { FeteYams, useYamsEnCours } from '../atelier/FeteYams.js';
+import { atelierPossible, MARBRE } from '../atelier/geometrie.js';
+import { Carnet } from '../atelier/Carnet.js';
+import { TableAtelier } from '../atelier/TableAtelier.js';
 import { ecrire, rayer, sonnerFin } from '../audio/bruitages.js';
 import { BonusGauge } from '../components/BonusGauge.js';
 import { ThemeToggle } from '../components/ThemeToggle.js';
@@ -76,6 +81,10 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
   const settledRollId = useStore((state) => state.settledRollId);
   const landing = useStore((state) => state.landing);
   const diceSettled = settledRollId >= rollId;
+  const cadre = useCadre();
+  const atelier = atelierPossible(cadre.largeur, cadre.hauteur);
+  const yams = useYamsEnCours(game);
+  const [carnet, setCarnet] = useState(false);
 
   /*
     Filet de sécurité de la pose : si la scène des dés n'est pas là pour dire
@@ -364,8 +373,57 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
     (option) => game.options[option.id] !== DEFAULT_OPTIONS[option.id],
   ).map((option) => (game.options[option.id] ? option.label : `sans ${option.label.toLowerCase()}`));
 
+  const fete =
+    yams !== null ? (
+      <FeteYams
+        fete={yams}
+        game={game}
+        room={room}
+        secousse={() => document.querySelector<HTMLElement>(atelier ? '.etabli-secousse' : '.desk')}
+        centre={
+          atelier
+            ? {
+                x: cadre.ox + (MARBRE.x + MARBRE.w / 2) * cadre.echelle,
+                y: cadre.oy + (MARBRE.y + MARBRE.h * 0.42) * cadre.echelle,
+              }
+            : undefined
+        }
+        taille={atelier ? cadre.echelle : Math.min(1, cadre.largeur / 900)}
+      />
+    ) : null;
+
+  if (atelier) {
+    return (
+      <>
+        <TableAtelier
+          room={room}
+          game={game}
+          cadre={cadre}
+          shownSheets={shownSheets}
+          armed={armed}
+          armedNotice={armedNotice}
+          syncing={syncing}
+          diceSettled={diceSettled}
+          inked={inked}
+          celebratingSlot={flash === null ? null : 'yams'}
+          remaining={deadline === null ? null : remaining}
+          ratio={ratio}
+          forced={forced}
+          standIn={me?.standIn === true}
+          isHost={me?.isHost === true}
+          houseRules={houseRules}
+          yams={yams?.rollId ?? null}
+          onActivate={onActivate}
+        />
+        {fete}
+      </>
+    );
+  }
+
   return (
     <div className={`desk ${docked ? 'desk--docked' : 'min-h-full overflow-auto p-3'}`}>
+      {fete}
+      {carnet && <Carnet onClose={() => setCarnet(false)} enPartie onQuitter={() => void leaveTable()} />}
       <main
         className={`relative z-(--z-page) mx-auto flex ${
           roomy ? 'w-[min(112rem,100%)]' : 'w-[min(76rem,100%)]'
@@ -406,6 +464,13 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
                 réflexe pour fermer quelque chose. Il demande donc deux fois. */}
             <BoutonSon />
             <ThemeToggle />
+            <button
+              type="button"
+              onClick={() => setCarnet(true)}
+              className="btn-quiet px-2.5 py-1 text-[11px] font-bold"
+            >
+              Menu
+            </button>
             {leaving ? (
               <span className="flex items-center gap-1.5">
                 <span className="text-[11px] font-bold" style={{ color: 'var(--crayon)' }}>

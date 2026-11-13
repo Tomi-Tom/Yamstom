@@ -307,7 +307,7 @@ function SectionTitle({
  * `room:seat`, mais aucun gestionnaire ne l'écoute côté serveur. Un bouton qui
  * expire au bout de huit secondes vaut moins que pas de bouton du tout.
  */
-function SeatRow({
+export function SeatRow({
   seat,
   player,
   isMe,
@@ -397,7 +397,7 @@ function Badge({ tone, children }: { tone: 'ink' | 'mute' | 'alert'; children: R
  * « vous n'êtes pas l'hôte », et il est dit en toutes lettres au bas de la
  * section plutôt que répété huit fois.
  */
-function VariantToggle({
+export function VariantToggle({
   id,
   label,
   hint,
@@ -459,7 +459,7 @@ function VariantToggle({
  * « Aucun » vient en premier parce que c'est le réglage qu'on cherche quand on
  * joue avec quelqu'un qui découvre, et que le mettre au bout serait le cacher.
  */
-function TurnClockPicker({ options, editable }: { options: RoomOptions; editable: boolean }) {
+export function TurnClockPicker({ options, editable }: { options: RoomOptions; editable: boolean }) {
   const current = options.tempsParTour;
 
   return (
@@ -524,7 +524,7 @@ function TurnClockPicker({ options, editable }: { options: RoomOptions; editable
  * change que son propre écran. Confondre les deux ferait croire à l'hôte qu'il
  * impose quelque chose, et aux invités qu'ils n'ont pas le droit d'y toucher.
  */
-function DiceNumeralsToggle() {
+export function DiceNumeralsToggle() {
   const value = useStore((state) => state.diceNumerals);
   const setValue = useStore((state) => state.setDiceNumerals);
 
@@ -585,7 +585,7 @@ function Switch({ checked, muted }: { checked: boolean; muted: boolean }) {
  * siège vide ait à dire, et elle se lit d'un coup d'œil au lieu de descendre sur
  * quatre cartes identiques.
  */
-function FreeSeats({ seats }: { seats: readonly number[] }) {
+export function FreeSeats({ seats }: { seats: readonly number[] }) {
   return (
     <li
       className="card-sunk flex items-center gap-3 px-3 py-2.5 text-sm sm:col-span-2"

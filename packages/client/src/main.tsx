@@ -6,10 +6,26 @@ import '@tombp/arcade/arcade.css';
 
 import { applyZTokens } from './anim/tokens.js';
 import { App } from './App.js';
+import { qualite } from './lib/qualite/index.js';
+import { useStore } from './lib/store.js';
 import './styles.css';
+import './atelier/atelier.css';
 
 // Les calques de l'écran : une seule table (`Z`), publiée en variables CSS.
 applyZTokens();
+
+/*
+ * Le palier de rendu (Économie, Équilibré, Splendide) : estimé tout de suite,
+ * mesuré une seconde et demie plus tard, surveillé ensuite. Un changement
+ * décidé par l'automatique attend que la table soit calme : aucun dé en l'air,
+ * aucune fête de Yams en cours.
+ */
+qualite({
+  estCalme: () => {
+    const state = useStore.getState();
+    return state.settledRollId >= state.rollId && document.documentElement.dataset.fete === undefined;
+  },
+}).demarrer();
 
 const container = document.getElementById('root');
 if (container === null) {

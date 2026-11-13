@@ -43,9 +43,11 @@ import { FaceCounters } from './FaceCounters.js';
 
 const POSITIONS: readonly number[] = Array.from({ length: DICE_COUNT }, (_, index) => index);
 
-/** Le mot posé sur le tapis quand une belle main tombe. Petite suite et brelan n'en ont pas. */
-const COMBO_STAMP: Partial<Record<Combo, string>> = {
-  yams: 'Yams !',
+/**
+ * Le mot posé sur le tapis quand une belle main tombe. Petite suite et brelan
+ * n'en ont pas, et le Yams non plus : il a sa scène plein écran (`FeteYams`).
+ */
+export const COMBO_STAMP: Partial<Record<Combo, string>> = {
   grandeSuite: 'Grande suite',
   carre: 'Carré',
   full: 'Full',
@@ -89,175 +91,37 @@ export interface DiceSceneProps {
 export function DiceScene({
   game,
   nameOf,
-  mulliganLeft,
   armedNotice,
   roomy = false,
 }: DiceSceneProps): JSX.Element {
-  const shownDice = useStore((state) => state.shownDice);
-  const shownKept = useStore((state) => state.shownKept);
-  const rollingSeat = useStore((state) => state.rollingSeat);
-  const rollId = useStore((state) => state.rollId);
+  const {
+    shownDice,
+    shownKept,
+    shownKeep,
+    spinning,
+    staging,
+    rollId,
+    settled,
+    shownRolls,
+    started,
+    numerals,
+    guardOpen,
+    canRoll,
+    reroll,
+    mulliganOffer,
+    combo,
+    glowing,
+    shownSeat,
+    identity,
+    barRef,
+    firstRollStuck,
+    toggleDie,
+    onToggleFace,
+    launch,
+    onSettled,
+  } = useDes(game);
   const settledRollId = useStore((state) => state.settledRollId);
-  const shownRolls = useStore((state) => state.shownRolls);
-  const staging = useStore((state) => state.staging);
-  const landing = useStore((state) => state.landing);
-  const settled = settledRollId >= rollId;
-  const syncing = useStore((state) => state.syncing);
-  const firstRollStuck = useStore((state) => state.firstRollStuck);
-  const numerals = useStore((state) => state.diceNumerals);
-
-  const [keep, setKeep] = useState<boolean[]>(() => padKeep(shownKept));
-  const [spinning, setSpinning] = useState(false);
-
-  /*
-    Le jet qui touche le feutre, et le gobelet qu'on secoue avant lui.
-
-    **Un seul coup par jet, pas un par dé** : la lecture en production du
-    14 septembre au soir compte soixante `poserDe()` pour soixante lancers.
-    C'est ce que le plan demande (tâche 25, « sur le changement de `rollId` »),
-    et il faut le dire ici, parce que les cinq dés retombent en décalé à
-    l'écran (`--tumble-delay`) — l'oreille entend un jet là où l'œil voit cinq
-    atterrissages. Les étager est une décision de rythme, pas une correction.
-
-    Avant le premier geste du joueur il n'y a pas de contexte audio : ces appels
-    sont alors silencieux, sans erreur ni avertissement. C'est voulu — le
-    navigateur refuse le son tant que personne n'a touché la page, et le bouton
-    de son du cadre commun pose l'amorce au premier contact.
-  */
-  useEffect(() => {
-    if (rollId > 0) poserDe();
-  }, [rollId]);
-
-  useEffect(() => {
-    if (game.myTurn && game.rolls === 0 && !game.over) secouerGobelet();
-  }, [game.myTurn, game.rolls, game.over]);
-
-  // Le masque local se réinitialise sur ce que le moteur a effectivement gardé :
-  // les dés mis de côté le restent d'un lancer à l'autre, ce que R23 promet, et
-  // aucun état local ne peut diverger de la table.
-  useEffect(() => {
-    setKeep(padKeep(useStore.getState().shownKept));
-    setSpinning(false);
-  }, [rollId]);
-
-  // Un tour qui change de main remet la garde à plat, même sans nouveau jet.
-  useEffect(() => {
-    setKeep(padKeep([]));
-  }, [game.turn, game.current]);
-
-  /*
-    Les dés disent eux-mêmes quand ils se sont posés. Le jet n'est lu — aperçu,
-    compteurs, fête — qu'une fois le dernier arrêté : avant, l'œil lisait la
-    grille au lieu des dés (audit des règles, P2).
-  */
-  const landed = useRef<{ rollId: number; dice: Set<number> }>({ rollId: -1, dice: new Set() });
-  const onSettled = useCallback((index: number, id: number) => {
-    const state = useStore.getState();
-    if (id !== state.rollId) return;
-    if (landed.current.rollId !== id) landed.current = { rollId: id, dice: new Set() };
-    landed.current.dice.add(index);
-    if (landed.current.dice.size >= DICE_COUNT) state.settleDice(id);
-  }, []);
-
-  useEffect(() => {
-    if (!spinning) return;
-    const timer = setTimeout(() => setSpinning(false), SPIN_GIVE_UP_MS);
-    return () => clearTimeout(timer);
-  }, [spinning]);
-
-  const onTable = shownDice.length === DICE_COUNT;
-  const started = shownRolls > 0;
-  const mulliganOffer = game.options.mulligan && game.rollsLeft === 0 && mulliganLeft;
-
-  /** La garde n'existe que pendant notre tour, entre le premier et le dernier lancer. */
-  const guardOpen =
-    game.myTurn &&
-    !game.over &&
-    onTable &&
-    !syncing &&
-    settled &&
-    (game.rollsLeft > 0 || mulliganOffer);
-
-  // Ce qu'on voit gardé : mon masque local pendant mon tour, celui du moteur
-  // pendant le tour d'un autre (qui se montre avant sa relance).
-  const shownKeep = game.myTurn ? keep : padKeep(shownKept);
-
-  /** La belle main du jet posé, fêtée le temps que le moteur lui donne. */
-  const [festive, setFestive] = useState<number | null>(null);
-  useEffect(() => {
-    if (!settled || landing === null || landing.rollId !== rollId) return;
-    if (landing.combo === null || landing.celebrateMs <= 0) return;
-    setFestive(rollId);
-    const timer = setTimeout(() => setFestive(null), landing.celebrateMs + 500);
-    return () => clearTimeout(timer);
-  }, [settled, landing, rollId]);
-  const combo = festive !== null && festive === rollId && landing !== null ? landing.combo : null;
-
-  const reroll = rerollCount(shownDice, keep);
-  const canRoll = guardOpen && reroll > 0;
-
-  const toggleDie = useCallback(
-    (index: number) => {
-      setKeep((current) => {
-        const suivant = current.map((flag, at) => (at === index ? !flag : flag));
-        // Le son et la vibration ne marquent que la **mise** en réserve, pas le
-        // retrait : on met de côté par choix, on reprend par correction, et
-        // sonner les deux ferait du crépitement à chaque hésitation.
-        if (suivant[index] === true) {
-          mettreEnReserve();
-          navigator.vibrate?.(12);
-        }
-        return suivant;
-      });
-    },
-    [],
-  );
-
-  const onToggleFace = useCallback(
-    (face: number) => {
-      setKeep((current) => toggleFace(useStore.getState().shownDice, current, face));
-    },
-    [],
-  );
-
-  const launch = useCallback(() => {
-    if (!guardOpen || rerollCount(useStore.getState().shownDice, keep) === 0) return;
-    setSpinning(true);
-    void roll(keep);
-  }, [guardOpen, keep]);
-
-  // Les touches 1 à 6 doublent les compteurs de face. Elles ne sont branchées que
-  // pendant la garde : ailleurs, elles doivent rester disponibles pour le reste
-  // de la page et pour les aides techniques.
-  useEffect(() => {
-    if (!guardOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target;
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
-      const face = Number.parseInt(event.key, 10);
-      if (!Number.isInteger(face) || face < 1 || face > 6) return;
-      event.preventDefault();
-      onToggleFace(face);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [guardOpen, onToggleFace]);
-
-  const barRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    if (document.activeElement !== document.body) return;
-    barRef.current?.focus({ preventScroll: true });
-  }, [game.rolls, game.myTurn]);
-
-  // La scène parle de la main qu'elle montre : la couleur, l'initiale et le nom
-  // suivent le même siège. Le nom suivait l'état du serveur, déjà passé au
-  // suivant, pendant que la couleur et les dés restaient ceux du précédent.
-  const shownSeat = rollingSeat ?? game.current;
-  const identity = seatOf(shownSeat);
   const activeName = nameOf(shownSeat);
-  const glowing = combo === null ? null : comboDice(shownDice, combo);
 
   return (
     <section
@@ -488,4 +352,207 @@ function ActionBar({
       </p>
     )
   );
+}
+
+
+/**
+ * La logique des dés, partagée par la scène souple (téléphone, petites
+ * fenêtres) et par l'Atelier (16:9) : la garde locale, l'envol optimiste, le
+ * premier lancer, les touches 1 à 6, la fête d'une belle main. Les deux
+ * habillages ne diffèrent que par le dessin.
+ */
+export function useDes(game: GameView) {
+  const shownDice = useStore((state) => state.shownDice);
+  const shownKept = useStore((state) => state.shownKept);
+  const rollingSeat = useStore((state) => state.rollingSeat);
+  const rollId = useStore((state) => state.rollId);
+  const settledRollId = useStore((state) => state.settledRollId);
+  const shownRolls = useStore((state) => state.shownRolls);
+  const staging = useStore((state) => state.staging);
+  const landing = useStore((state) => state.landing);
+  const settled = settledRollId >= rollId;
+  const syncing = useStore((state) => state.syncing);
+  const firstRollStuck = useStore((state) => state.firstRollStuck);
+  const numerals = useStore((state) => state.diceNumerals);
+
+  const [keep, setKeep] = useState<boolean[]>(() => padKeep(shownKept));
+  const [spinning, setSpinning] = useState(false);
+
+  /*
+    Le jet qui touche le feutre, et le gobelet qu'on secoue avant lui.
+
+    **Un seul coup par jet, pas un par dé** : la lecture en production du
+    14 septembre au soir compte soixante `poserDe()` pour soixante lancers.
+    C'est ce que le plan demande (tâche 25, « sur le changement de `rollId` »),
+    et il faut le dire ici, parce que les cinq dés retombent en décalé à
+    l'écran (`--tumble-delay`) — l'oreille entend un jet là où l'œil voit cinq
+    atterrissages. Les étager est une décision de rythme, pas une correction.
+
+    Avant le premier geste du joueur il n'y a pas de contexte audio : ces appels
+    sont alors silencieux, sans erreur ni avertissement. C'est voulu — le
+    navigateur refuse le son tant que personne n'a touché la page, et le bouton
+    de son du cadre commun pose l'amorce au premier contact.
+  */
+  useEffect(() => {
+    if (rollId > 0) poserDe();
+  }, [rollId]);
+
+  useEffect(() => {
+    if (game.myTurn && game.rolls === 0 && !game.over) secouerGobelet();
+  }, [game.myTurn, game.rolls, game.over]);
+
+  // Le masque local se réinitialise sur ce que le moteur a effectivement gardé :
+  // les dés mis de côté le restent d'un lancer à l'autre, ce que R23 promet, et
+  // aucun état local ne peut diverger de la table.
+  useEffect(() => {
+    setKeep(padKeep(useStore.getState().shownKept));
+    setSpinning(false);
+  }, [rollId]);
+
+  // Un tour qui change de main remet la garde à plat, même sans nouveau jet.
+  useEffect(() => {
+    setKeep(padKeep([]));
+  }, [game.turn, game.current]);
+
+  /*
+    Les dés disent eux-mêmes quand ils se sont posés. Le jet n'est lu — aperçu,
+    compteurs, fête — qu'une fois le dernier arrêté : avant, l'œil lisait la
+    grille au lieu des dés (audit des règles, P2).
+  */
+  const landed = useRef<{ rollId: number; dice: Set<number> }>({ rollId: -1, dice: new Set() });
+  const onSettled = useCallback((index: number, id: number) => {
+    const state = useStore.getState();
+    if (id !== state.rollId) return;
+    if (landed.current.rollId !== id) landed.current = { rollId: id, dice: new Set() };
+    landed.current.dice.add(index);
+    if (landed.current.dice.size >= DICE_COUNT) state.settleDice(id);
+  }, []);
+
+  useEffect(() => {
+    if (!spinning) return;
+    const timer = setTimeout(() => setSpinning(false), SPIN_GIVE_UP_MS);
+    return () => clearTimeout(timer);
+  }, [spinning]);
+
+  const onTable = shownDice.length === DICE_COUNT;
+  const started = shownRolls > 0;
+  const mulliganLeft = (game.players[game.seat]?.mulligans ?? 0) > 0;
+  const mulliganOffer = game.options.mulligan && game.rollsLeft === 0 && mulliganLeft;
+
+  /** La garde n'existe que pendant notre tour, entre le premier et le dernier lancer. */
+  const guardOpen =
+    game.myTurn &&
+    !game.over &&
+    onTable &&
+    !syncing &&
+    settled &&
+    (game.rollsLeft > 0 || mulliganOffer);
+
+  // Ce qu'on voit gardé : mon masque local pendant mon tour, celui du moteur
+  // pendant le tour d'un autre (qui se montre avant sa relance).
+  const shownKeep = game.myTurn ? keep : padKeep(shownKept);
+
+  /** La belle main du jet posé, fêtée le temps que le moteur lui donne. */
+  const [festive, setFestive] = useState<number | null>(null);
+  useEffect(() => {
+    if (!settled || landing === null || landing.rollId !== rollId) return;
+    if (landing.combo === null || landing.celebrateMs <= 0) return;
+    setFestive(rollId);
+    const timer = setTimeout(() => setFestive(null), landing.celebrateMs + 500);
+    return () => clearTimeout(timer);
+  }, [settled, landing, rollId]);
+  const combo = festive !== null && festive === rollId && landing !== null ? landing.combo : null;
+
+  const reroll = rerollCount(shownDice, keep);
+  const canRoll = guardOpen && reroll > 0;
+
+  const toggleDie = useCallback(
+    (index: number) => {
+      setKeep((current) => {
+        const suivant = current.map((flag, at) => (at === index ? !flag : flag));
+        // Le son et la vibration ne marquent que la **mise** en réserve, pas le
+        // retrait : on met de côté par choix, on reprend par correction, et
+        // sonner les deux ferait du crépitement à chaque hésitation.
+        if (suivant[index] === true) {
+          mettreEnReserve();
+          navigator.vibrate?.(12);
+        }
+        return suivant;
+      });
+    },
+    [],
+  );
+
+  const onToggleFace = useCallback(
+    (face: number) => {
+      setKeep((current) => toggleFace(useStore.getState().shownDice, current, face));
+    },
+    [],
+  );
+
+  const launch = useCallback(() => {
+    if (!guardOpen || rerollCount(useStore.getState().shownDice, keep) === 0) return;
+    setSpinning(true);
+    void roll(keep);
+  }, [guardOpen, keep]);
+
+  // Les touches 1 à 6 doublent les compteurs de face. Elles ne sont branchées que
+  // pendant la garde : ailleurs, elles doivent rester disponibles pour le reste
+  // de la page et pour les aides techniques.
+  useEffect(() => {
+    if (!guardOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+      const face = Number.parseInt(event.key, 10);
+      if (!Number.isInteger(face) || face < 1 || face > 6) return;
+      event.preventDefault();
+      onToggleFace(face);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [guardOpen, onToggleFace]);
+
+  const barRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (document.activeElement !== document.body) return;
+    barRef.current?.focus({ preventScroll: true });
+  }, [game.rolls, game.myTurn]);
+
+  // La scène parle de la main qu'elle montre : la couleur, l'initiale et le nom
+  // suivent le même siège. Le nom suivait l'état du serveur, déjà passé au
+  // suivant, pendant que la couleur et les dés restaient ceux du précédent.
+  const shownSeat = rollingSeat ?? game.current;
+  const identity = seatOf(shownSeat);
+  const glowing = combo === null ? null : comboDice(shownDice, combo);
+
+  return {
+    shownDice,
+    shownKept,
+    shownKeep,
+    keep,
+    spinning,
+    staging,
+    rollId,
+    settled,
+    shownRolls,
+    started,
+    numerals,
+    guardOpen,
+    canRoll,
+    reroll,
+    mulliganOffer,
+    combo,
+    glowing,
+    shownSeat,
+    identity,
+    barRef,
+    firstRollStuck,
+    toggleDie,
+    onToggleFace,
+    launch,
+    onSettled,
+  };
 }

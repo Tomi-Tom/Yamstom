@@ -12,8 +12,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/archivo-narrow": "^5.3.0",
     "@fontsource-variable/fraunces": "^5.3.0",
     "@fontsource-variable/outfit": "^5.3.0",
+    "@fontsource/big-shoulders-stencil-display": "^5.3.0",
+    "@fontsource/caveat-brush": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@tombp/arcade": "file:../../vendor/tombp-arcade-0.1.1.tgz",
     "@yamstom/engine": "*",

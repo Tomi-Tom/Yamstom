@@ -166,7 +166,7 @@ describe('les absents (audit P2 n°8 et n°9)', () => {
     await manager.disconnect('s-bob');
     const turn = before.game?.turn;
     const seat = before.game?.current;
-    await vi.advanceTimersByTimeAsync(8_000);
+    await vi.advanceTimersByTimeAsync(12_000);
     const after = await room(alice.code);
     // Le robot a joué son tour malgré l'absence de Bob.
     expect(after.game?.current !== seat || after.game?.turn !== turn).toBe(true);
@@ -190,7 +190,9 @@ describe('les absents (audit P2 n°8 et n°9)', () => {
     table = await room(code);
     expect(activeOf(table).id).toBe(active.id);
     const turn = table.game?.turn;
-    await vi.advanceTimersByTimeAsync(8_000);
+    // Un tour de robot : trois jets d'une seconde, ses réflexions, et la fête
+    // d'un Yams s'il en tombe un (2,2 s) — 12 s couvrent le pire cas.
+    await vi.advanceTimersByTimeAsync(12_000);
     table = await room(code);
     expect(activeOf(table).socketId).toBe(other);
     expect(table.game?.turn).toBe(turn);
