@@ -2070,7 +2070,12 @@
 
 /* La plaque : des boutons à symbole seul, le mot reste pour les lecteurs d'écran. */
 .atelier-plaque__boutons {
-  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.atelier-plaque__boutons .atelier-bouton-plaque {
+  padding: 8px 11px;
+  font-size: 15px;
 }
 
 .atelier-plaque .theme-toggle > span:not([aria-hidden]) {
