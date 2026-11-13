@@ -15,7 +15,7 @@
  */
 
 import { BoutonSon } from '@tombp/arcade';
-import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type ReactNode } from 'react';
+import { memo, useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type ReactNode } from 'react';
 
 import { DICE_COUNT, type GameView, type RoomView, type Sheet, type Slot } from '@yamstom/engine';
 
@@ -79,6 +79,18 @@ export function TableAtelier(props: TableAtelierProps): JSX.Element {
         <section className="atelier-fin" aria-label="Fin de partie, le bon de livraison">
           <GameOver game={game} room={room} shownSheets={shownSheets} isHost={props.isHost} />
         </section>
+      ) : null}
+      {game.over ? (
+        // Le boîtier reste à sa place, éteint : c'est la même table jusqu'au bout.
+        <div className="atelier-boitier-zone">
+          <button type="button" className="atelier-boitier" disabled>
+            <span className="atelier-boitier__champignon" aria-hidden="true" />
+            <span className="atelier-boitier__plaque">
+              <span className="atelier-boitier__libelle">Partie terminée</span>
+              <span className="atelier-boitier__sous">la revanche est sur le bon</span>
+            </span>
+          </button>
+        </div>
       ) : (
         <Piste {...props} />
       )}
@@ -130,7 +142,7 @@ export function Plaque({ code, onMenu, children }: { code: string; onMenu: () =>
 /* La piste : les dés, le casier, le boîtier                           */
 /* ------------------------------------------------------------------ */
 
-function Piste(props: TableAtelierProps): JSX.Element {
+function PisteBase(props: TableAtelierProps): JSX.Element {
   const { game, room, armedNotice } = props;
   const d = useDes(game);
   const settledId = useStore((s) => s.settledRollId);
@@ -273,11 +285,36 @@ function Piste(props: TableAtelierProps): JSX.Element {
   );
 }
 
+/**
+ * La minuterie fait redessiner la table quatre fois par seconde : la piste et
+ * la fiche n'en dépendent pas, et ne se redessinent que si ce qu'elles
+ * montrent change.
+ */
+function memesObjets(a: TableAtelierProps, b: TableAtelierProps): boolean {
+  return (
+    a.game === b.game &&
+    a.room === b.room &&
+    a.shownSheets === b.shownSheets &&
+    a.armed === b.armed &&
+    a.armedNotice === b.armedNotice &&
+    a.syncing === b.syncing &&
+    a.diceSettled === b.diceSettled &&
+    (a.inked?.id ?? null) === (b.inked?.id ?? null) &&
+    a.celebratingSlot === b.celebratingSlot &&
+    a.houseRules.join() === b.houseRules.join() &&
+    a.yams === b.yams &&
+    a.onActivate === b.onActivate &&
+    a.cadre.echelle === b.cadre.echelle
+  );
+}
+
+const Piste = memo(PisteBase, memesObjets);
+
 /* ------------------------------------------------------------------ */
 /* La planchette et sa fiche de marque                                 */
 /* ------------------------------------------------------------------ */
 
-function Fiche(props: TableAtelierProps): JSX.Element {
+function FicheBase(props: TableAtelierProps): JSX.Element {
   const { game, room, shownSheets } = props;
   const boite = useRef<HTMLDivElement | null>(null);
   const [crayon, setCrayon] = useState<number | null>(null);
@@ -306,7 +343,7 @@ function Fiche(props: TableAtelierProps): JSX.Element {
     const index = actif === null ? -1 : seats.indexOf(actif);
     const th = index >= 0 ? ths[index + 1] : undefined;
     setCrayon(th === undefined ? null : th.offsetLeft + th.offsetWidth / 2);
-  });
+  }, [actif, seats.length, game.slots.length, game.options, game.over]);
 
   const style = { '--encre': identite.color, '--crayon-x': crayon === null ? '50%' : `${String(crayon)}px` } as CSSProperties;
 
@@ -356,6 +393,8 @@ function Fiche(props: TableAtelierProps): JSX.Element {
     </section>
   );
 }
+
+const Fiche = memo(FicheBase, memesObjets);
 
 function Crayon(): JSX.Element {
   return (

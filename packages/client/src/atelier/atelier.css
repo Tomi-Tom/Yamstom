@@ -87,18 +87,33 @@
   top: 150px;
   width: 900px;
   height: 600px;
+  overflow: hidden;
   -webkit-mask: radial-gradient(closest-side, #000 30%, transparent);
   mask: radial-gradient(closest-side, #000 30%, transparent);
+}
+
+/* La sciure dérive en `transform` : rien ne se repeint, le compositeur glisse la tuile. */
+.etabli-sciure::before {
+  content: '';
+  position: absolute;
+  left: -280px;
+  top: 0;
+  width: 1460px;
+  height: 1080px;
   background-image:
     radial-gradient(circle, rgb(255 236 200 / 0.8) 0 1.2px, transparent 1.6px),
     radial-gradient(circle, rgb(255 236 200 / 0.5) 0 1px, transparent 1.4px);
   background-size: 140px 120px, 90px 160px;
+  will-change: transform;
   animation: at-sciure 30s linear infinite;
 }
 
 @keyframes at-sciure {
+  from {
+    transform: translate(0, 0);
+  }
   to {
-    background-position: 140px -240px, -90px -320px;
+    transform: translate(0, -480px);
   }
 }
 
@@ -160,6 +175,9 @@
 
 .de-bouton {
   --hit: 114px;
+  /* Le bouton suit son dé à chaque image : sur son propre calque, il glisse
+     sans faire repeindre la scène. */
+  will-change: transform;
   position: absolute;
   left: 0;
   top: 0;
@@ -216,16 +234,15 @@
   display: none;
 }
 
+/* Économie : le buis en un simple dégradé — un motif de cernes se
+   repeindrait à chaque image d'un dé qui tourne. */
 .atelier-des-css .die-face {
-  background:
-    radial-gradient(circle at 30% 25%, rgb(255 240 210 / 0.5), transparent 60%),
-    repeating-radial-gradient(circle at -40% 140%, #dcb373 0 7px, #c99a58 8px, #dcb373 10px 15px);
+  background: linear-gradient(155deg, #e6c286, #c99a58);
   box-shadow: inset 0 0 0 1px rgb(110 70 30 / 0.35);
 }
 
 .atelier-des-css .die-pip:not(.is-empty) {
   background: #2a160a;
-  box-shadow: 0 0 0 2px rgb(140 85 35 / 0.35);
 }
 
 .atelier-des-css .die-pastille {
@@ -1968,4 +1985,26 @@
     animation: none;
     transition: none;
   }
+}
+
+/*
+ * Les calques. La scène est mise à l'échelle par une transformation : sans
+ * calques à part, la moindre minuterie qui bouge dans un coin (la jauge du
+ * siège actif) faisait repeindre toute la scène, 1920 × 1080, à chaque image.
+ * Chaque objet de l'établi a donc son calque ; seul ce qui change se repeint.
+ */
+.etabli-tex,
+.etabli-lampe,
+.atelier-planchette,
+.atelier-sieges,
+.atelier-boitier-zone,
+.atelier-plaque,
+.atelier-consigne,
+.atelier-bon,
+.atelier-fin {
+  will-change: transform;
+}
+
+.atelier-sieges {
+  contain: layout paint;
 }

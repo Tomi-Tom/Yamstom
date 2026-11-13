@@ -492,15 +492,17 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
                 </button>
               </span>
             ) : (
-              <button
-                type="button"
-                onClick={() => setLeaving(true)}
-                // Sur téléphone, la sortie vit dans le carnet (bouton « Menu ») :
-                // l'en-tête doit tenir sur une ligne.
-                className="btn-quiet px-2.5 py-1 text-[11px] font-bold max-sm:hidden"
-              >
-                Quitter
-              </button>
+              <span className="max-sm:hidden">
+                <button
+                  type="button"
+                  onClick={() => setLeaving(true)}
+                  // Sur téléphone, la sortie vit dans le carnet (bouton « Menu ») :
+                  // l'en-tête doit tenir sur une ligne.
+                  className="btn-quiet px-2.5 py-1 text-[11px] font-bold"
+                >
+                  Quitter
+                </button>
+              </span>
             )}
           </div>
         </header>
