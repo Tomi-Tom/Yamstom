@@ -2,6 +2,7 @@
 
 import { DICE_COUNT, type GameView, type JoinResult, type RoomOptions, type Slot } from '@yamstom/engine';
 
+import { auLancer } from '../audio/declencheurs.js';
 import { forgetToken, loadToken, saveName, saveToken } from './identity.js';
 import { goHome, goToTable } from './router.js';
 import { request } from './socket.js';
@@ -158,7 +159,12 @@ export async function leaveTable(): Promise<void> {
  * geste — mais jamais tirer une face de son côté.
  */
 export const roll = (keep: readonly boolean[]) =>
-  runOnce(() => request<'game:roll', null>('game:roll', { keep: [...keep] }));
+  runOnce(() => {
+    // Le gobelet se secoue à l'envoi, comme les dés partent au clic : le son
+    // n'attend pas plus le serveur que l'image.
+    auLancer();
+    return request<'game:roll', null>('game:roll', { keep: [...keep] });
+  });
 
 /** Inscrire la main dans une case, y compris volontairement à zéro (R40). */
 export const score = (slot: Slot) =>

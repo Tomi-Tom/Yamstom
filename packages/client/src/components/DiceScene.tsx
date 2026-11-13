@@ -35,7 +35,7 @@ import { THROW_MS } from '@yamstom/engine';
 
 import { seatOf } from '../anim/tokens.js';
 import { manualFirstRoll, roll } from '../lib/actions.js';
-import { mettreEnReserve, poserDe, secouerGobelet } from '../audio/bruitages.js';
+import { garderDe } from '../audio/bruitages.js';
 import { useStore } from '../lib/store.js';
 import { padKeep, rerollCount, rollLabel, toggleFace } from '../lib/table.js';
 import { Die } from './Die.js';
@@ -110,27 +110,11 @@ export function DiceScene({
   const [spinning, setSpinning] = useState(false);
 
   /*
-    Le jet qui touche le feutre, et le gobelet qu'on secoue avant lui.
-
-    **Un seul coup par jet, pas un par dé** : la lecture en production du
-    14 septembre au soir compte soixante `poserDe()` pour soixante lancers.
-    C'est ce que le plan demande (tâche 25, « sur le changement de `rollId` »),
-    et il faut le dire ici, parce que les cinq dés retombent en décalé à
-    l'écran (`--tumble-delay`) — l'oreille entend un jet là où l'œil voit cinq
-    atterrissages. Les étager est une décision de rythme, pas une correction.
-
-    Avant le premier geste du joueur il n'y a pas de contexte audio : ces appels
-    sont alors silencieux, sans erreur ni avertissement. C'est voulu — le
-    navigateur refuse le son tant que personne n'a touché la page, et le bouton
-    de son du cadre commun pose l'amorce au premier contact.
+    Le gobelet, le jet et le roulis de chaque dé ne sont pas ici : ils suivent
+    le magasin et l'horloge de la chorégraphie (`audio/declencheurs.ts`), pas
+    les éléments de cette scène. Seuls les gestes de garde, qui naissent d'un
+    clic sur ce composant, sonnent depuis lui.
   */
-  useEffect(() => {
-    if (rollId > 0) poserDe();
-  }, [rollId]);
-
-  useEffect(() => {
-    if (game.myTurn && game.rolls === 0 && !game.over) secouerGobelet();
-  }, [game.myTurn, game.rolls, game.over]);
 
   // Le masque local se réinitialise sur ce que le moteur a effectivement gardé :
   // les dés mis de côté le restent d'un lancer à l'autre, ce que R23 promet, et
@@ -200,13 +184,12 @@ export function DiceScene({
     (index: number) => {
       setKeep((current) => {
         const suivant = current.map((flag, at) => (at === index ? !flag : flag));
-        // Le son et la vibration ne marquent que la **mise** en réserve, pas le
-        // retrait : on met de côté par choix, on reprend par correction, et
-        // sonner les deux ferait du crépitement à chaque hésitation.
-        if (suivant[index] === true) {
-          mettreEnReserve();
-          navigator.vibrate?.(12);
-        }
+        // Garder et relâcher sonnent tous deux, le relâché plus grave : on
+        // entend la correction sans qu'elle se confonde avec le choix. La
+        // vibration, elle, ne marque que la mise en réserve. L'anti-rafale de
+        // la banque absorbe le double appel du mode strict.
+        garderDe(suivant[index] === true);
+        if (suivant[index] === true) navigator.vibrate?.(12);
         return suivant;
       });
     },
@@ -215,7 +198,12 @@ export function DiceScene({
 
   const onToggleFace = useCallback(
     (face: number) => {
-      setKeep((current) => toggleFace(useStore.getState().shownDice, current, face));
+      setKeep((current) => {
+        const suivant = toggleFace(useStore.getState().shownDice, current, face);
+        if (suivant.some((garde, at) => garde && current[at] !== true)) garderDe(true);
+        else if (suivant.some((garde, at) => !garde && current[at] === true)) garderDe(false);
+        return suivant;
+      });
     },
     [],
   );

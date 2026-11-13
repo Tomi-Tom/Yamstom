@@ -221,8 +221,13 @@ export function scoopMotion(from: Pose, seed: number, duration: number, index = 
 /* Le jet : du gobelet (ou de la main) jusqu'à la case                 */
 /* ------------------------------------------------------------------ */
 
-/** Les deux contacts avec le tapis, en fraction du jet, puis le roulis. */
-const FIRST_CONTACT = 0.36;
+/**
+ * Les deux contacts avec le tapis, en fraction du jet, puis le roulis.
+ *
+ * Le premier est exporté : c'est l'heure où le dé touche le tapis, celle à
+ * partir de laquelle son roulis peut s'entendre (`audio/declencheurs.ts`).
+ */
+export const FIRST_CONTACT = 0.36;
 const SECOND_CONTACT = 0.62;
 const LAST_HOP = 0.76;
 

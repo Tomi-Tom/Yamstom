@@ -38,7 +38,8 @@ import {
 } from '@yamstom/engine';
 
 import { OPTION_LIST, seatOf, YAMS_MS } from '../anim/tokens.js';
-import { ecrire, rayer, sonnerFin } from '../audio/bruitages.js';
+import { useAmbianceDeSalle } from '../audio/ambiance.js';
+import { AmbianceToggle } from '../components/AmbianceToggle.js';
 import { BonusGauge } from '../components/BonusGauge.js';
 import { ThemeToggle } from '../components/ThemeToggle.js';
 import { DiceScene } from '../components/DiceScene.js';
@@ -181,21 +182,12 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
   /* --- Ce que la table donne à entendre ---------------------------------- */
 
   /*
-    Le stylo et le crayon suivent la file d'évènements, pas la case : on entend
-    aussi le voisin écrire, ce qui est exactement ce qui se passe autour d'une
-    vraie table — et c'est la seule chose qui dise, sans regarder, qu'un tour
-    vient de se jouer.
+    Le crayon, la prime, le Yams et la fin suivent la file d'évènements, pas la
+    case : ils sont branchés sur le magasin (`audio/declencheurs.ts`), et l'on
+    entend aussi le voisin écrire. Ici, seulement l'ambiance de la salle, tant
+    que la table est à l'écran (coupée par défaut).
   */
-  useEffect(() => {
-    if (beat === null || beat.event.type !== 'slot-scored') return;
-    if (beat.event.points === 0) rayer();
-    else ecrire();
-  }, [beat]);
-
-  // La cloche, une fois, quand la grille se ferme.
-  useEffect(() => {
-    if (game?.over === true) sonnerFin();
-  }, [game?.over]);
+  useAmbianceDeSalle();
 
   /* --- Le Yams inscrit : la ligne s'allume, la table ne se voile pas -------- */
 
@@ -406,6 +398,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
                 réflexe pour fermer quelque chose. Il demande donc deux fois. */}
             <BoutonSon />
             <ThemeToggle />
+            <AmbianceToggle />
             {leaving ? (
               <span className="flex items-center gap-1.5">
                 <span className="text-[11px] font-bold" style={{ color: 'var(--crayon)' }}>

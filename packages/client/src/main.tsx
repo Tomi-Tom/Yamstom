@@ -6,10 +6,18 @@ import '@tombp/arcade/arcade.css';
 
 import { applyZTokens } from './anim/tokens.js';
 import { App } from './App.js';
+import { armerPremierGeste } from './audio/bruitages.js';
+import { brancherSons } from './audio/declencheurs.js';
+import { useStore } from './lib/store.js';
 import './styles.css';
 
 // Les calques de l'écran : une seule table (`Z`), publiée en variables CSS.
 applyZTokens();
+
+// Les sons : rien n'est chargé avant le premier geste (l'accueil ne coûte aucun
+// octet audio), et ils suivent ensuite le magasin, au rythme de l'écran.
+armerPremierGeste();
+brancherSons(useStore);
 
 const container = document.getElementById('root');
 if (container === null) {
