@@ -95,7 +95,7 @@ export const MISSED_TURNS_BEFORE_RELAY = 2;
  * plus attendre indéfiniment un joueur qui a quitté son écran. Passé ce délai
  * sur son tour, un robot joue pour lui jusqu'à son retour.
  */
-export const IDLE_RELAY_MS = 5 * 60_000;
+export const IDLE_RELAY_MS = 2 * 60_000; // Tom, 13 nov. : 2 min (au lieu de 5)
 
 /** Une table que plus personne ne regarde est recyclée. */
 export const EMPTY_ROOM_TTL_MS = 15 * 60_000;
