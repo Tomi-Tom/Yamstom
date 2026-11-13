@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DE, DEMI, MARBRE } from '../geometrie.js';
 import {
+  aplatir,
   arrivees,
   axeAngle,
   faceDessus,
@@ -93,18 +94,22 @@ describe('le jet', () => {
       const duree = 1000;
       const m = lancer({ de: sortieDeMain(2, 5, graine), vers: { x: 700, y: 400 }, valeur, graine, duree });
       // Début du roulis (après vol et rebonds) : la face tirée est encore de côté.
-      expect(faceDessus(m.at(duree * (0.52 / 0.91)).R)).not.toBe(valeur);
+      expect(faceDessus(m.at(duree * 0.6).R)).not.toBe(valeur);
     }
   });
 
-  it('ne tourne pas plus d’un quart de tour d’une image à l’autre', () => {
-    const m = lancer({ de: sortieDeMain(1, 5, 7), vers: { x: 700, y: 400 }, valeur: 3, graine: 7, duree: 740 });
-    for (let t = 0; t + 16.7 <= m.duree; t += 16.7) {
-      const a = m.at(t).R;
-      const b = m.at(t + 16.7).R;
-      const { angle } = axeAngle(mul(b, [a[0]!, a[3]!, a[6]!, a[1]!, a[4]!, a[7]!, a[2]!, a[5]!, a[8]!]));
-      expect(angle).toBeLessThan(Math.PI / 2);
+  it('tourne de moins de quarante-cinq degrés d’une image à l’autre', () => {
+    let pire = 0;
+    for (let graine = 1; graine < 60; graine++) {
+      const depart = graine % 2 ? sortieDeMain(graine % 5, 5, graine) : ramasser(posee(600, 300, orientation(2, graine)), graine, 3200).at(400);
+      const m = lancer({ de: depart, vers: { x: 700 + graine, y: 400 }, valeur: 1 + (graine % 6), graine, duree: 740 });
+      for (let t = 0; t + 16.7 <= m.duree; t += 16.7) {
+        const a = m.at(t).R;
+        const b = m.at(t + 16.7).R;
+        pire = Math.max(pire, axeAngle(mul(b, [a[0]!, a[3]!, a[6]!, a[1]!, a[4]!, a[7]!, a[2]!, a[5]!, a[8]!])).angle);
+      }
     }
+    expect(pire).toBeLessThan(Math.PI / 4);
   });
 });
 
@@ -122,6 +127,16 @@ describe('les arrivées', () => {
         if (i > 0) expect(p.x).toBeGreaterThanOrEqual(pts[i - 1]!.x);
         for (let j = 0; j < i; j++) expect(Math.hypot(p.x - pts[j]!.x, p.y - pts[j]!.y)).toBeGreaterThan(DE);
       }
+    }
+  });
+});
+
+describe('le dé reposé sans être lancé', () => {
+  it('retombe à plat, sur une face', () => {
+    for (let graine = 1; graine < 40; graine++) {
+      const tenu = ramasser(posee(600, 300, orientation(3, graine)), graine, 3200).at(300 + graine * 37);
+      const R = aplatir(tenu.R);
+      expect(support(R)).toBeCloseTo(1, 6);
     }
   });
 });

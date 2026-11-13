@@ -509,6 +509,16 @@
   cursor: pointer;
 }
 
+.atelier-plaque .theme-toggle.atelier-bouton-plaque {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  min-height: 0;
+  box-shadow: none;
+  font: 700 16px/1 var(--f-imprime);
+}
+
 .atelier-bouton-plaque:hover {
   background: rgb(255 245 220 / 0.6);
 }

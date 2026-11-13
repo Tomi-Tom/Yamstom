@@ -23,6 +23,7 @@ import { prefersReducedMotion, SWEEP_MS, TUMBLE_MS, TUMBLE_STAGGER_MS } from '..
 import { DEMI, MARBRE, placeCasier, projeter } from './geometrie.js';
 import {
   alea,
+  aplatir,
   arrivees,
   faceDessus,
   glisser,
@@ -71,7 +72,13 @@ export interface DesAtelierProps {
 
 interface Anim {
   m: Mouvement3;
+  /** Pour les scripts de mesure : quel geste. */
+  nom?: string;
+  /** `NaN` : part à la prochaine image, `retard` ms plus tard (l'horloge des sons). */
   t0: number;
+  retard?: number;
+  /** Construit le mouvement à l'image où il part, depuis la pose de cet instant. */
+  fabrique?: (t0: number) => Mouvement3;
   fin?: () => void;
 }
 
@@ -171,6 +178,9 @@ function DesAtelierBase(props: DesAtelierProps): JSX.Element {
 
   /* --- La boucle ----------------------------------------------------------- */
   useEffect(() => {
+    // Pour les scripts de mesure : les poses visibles, image par image.
+    (globalThis as { __posesDes?: () => readonly Pose3[] }).__posesDes = () =>
+      etats.current?.map((e) => ({ ...e.pose, quoi: e.anim?.nom ?? (e.tenu ? 'tenu' : '') })) ?? [];
     let id = 0;
     const pas = (now: number) => {
       id = requestAnimationFrame(pas);
@@ -180,6 +190,10 @@ function DesAtelierBase(props: DesAtelierProps): JSX.Element {
       for (let i = 0; i < liste.length; i++) {
         const e = liste[i]!;
         const a = e.anim;
+        if (a !== null && Number.isNaN(a.t0)) {
+          a.t0 = now + (a.retard ?? 0);
+          if (a.fabrique) a.m = a.fabrique(a.t0);
+        }
         if (a !== null && now >= a.t0) {
           const t = now - a.t0;
           e.pose = a.m.at(Math.min(t, a.m.duree));
@@ -240,7 +254,7 @@ function DesAtelierBase(props: DesAtelierProps): JSX.Element {
         const v = valeurs[i] ?? null;
         if (v === null) {
           e.tenu = null;
-          e.anim = e.pose.a > 0 ? { m: partir(courante(e), SWEEP_MS), t0: now } : null;
+          e.anim = e.pose.a > 0 ? { nom: 'partir', m: partir(courante(e), SWEEP_MS), t0: now } : null;
           signaler(i, rollId);
           continue;
         }
@@ -264,6 +278,7 @@ function DesAtelierBase(props: DesAtelierProps): JSX.Element {
           const arrivee = posee(vers.x, vers.y, mul(rotZ((alea(graine)() - 0.5) * 0.8), orientation(v, graine)));
           e.tenu = null;
           e.anim = {
+            nom: 'reduit',
             m: enchainer({ duree: 100, at: (t) => ({ ...depart, a: depart.a * (1 - t / 100) }) }, () => [
               { duree: 160, at: (t) => ({ ...arrivee, a: t / 160 }) },
             ]),
@@ -272,9 +287,12 @@ function DesAtelierBase(props: DesAtelierProps): JSX.Element {
           };
           continue;
         }
-        const depuisLaMain = (avant.valeurs[i] ?? null) === null;
+        // De la main seulement si le dé n'est plus visible : un dé du tour
+        // précédent qui finit de partir (latence, envois groupés) est repris
+        // là où il est, jamais escamoté vers la main.
+        const depuisLaMain = (avant.valeurs[i] ?? null) === null && courante(e).a < 0.05;
         if (depuisLaMain && e.tenu === null) {
-          e.anim = { m: lancer({ de: sortieDeMain(k, lances.length, graine), vers, valeur: v, graine, duree, fondu: true }), t0: now, fin };
+          e.anim = { nom: 'main', m: lancer({ de: sortieDeMain(k, lances.length, graine), vers, valeur: v, graine, duree, fondu: true }), t0: NaN, fin };
           continue;
         }
         if (e.tenu === null) e.tenu = { m: ramasser(courante(e), graine + 7, TENU_MS), t0: now, graine: graine + 7, pris: false };
@@ -285,7 +303,11 @@ function DesAtelierBase(props: DesAtelierProps): JSX.Element {
         const retard = lacher - ecoule;
         const vol = Math.max(Math.round(TUMBLE_MS * 0.6), duree - retard);
         tenu.pris = true;
-        e.anim = { m: lancer({ de: tenu.m.at(lacher), vers, valeur: v, graine, duree: vol }), t0: now + retard, fin };
+        // Le jet part à la prochaine image, comme le cube CSS et comme les sons
+        // qui le suivent (`audio/declencheurs.ts`).
+        const jet = (t0: number) =>
+          lancer({ de: tenu.m.at(Math.max(lacher, t0 - tenu.t0)), vers, valeur: v, graine, duree: vol });
+        e.anim = { nom: 'jet', m: jet(now + retard), t0: NaN, retard, fabrique: jet, fin };
       }
     } else {
       /* 2. L'envol optimiste, et son retour si le serveur ne répond pas. */
@@ -299,7 +321,7 @@ function DesAtelierBase(props: DesAtelierProps): JSX.Element {
           const depart = courante(e);
           e.tenu = null;
           const cible = ou(i);
-          e.anim = { m: glisser(depart, { x: cible.x, y: cible.y, R: redresse(depart.R) }, TUMBLE_MS * 0.6), t0: now };
+          e.anim = { nom: 'retour', m: glisser(depart, { x: cible.x, y: cible.y, R: aplatir(depart.R) }, TUMBLE_MS * 0.6), t0: now };
         }
       }
     }
@@ -312,7 +334,7 @@ function DesAtelierBase(props: DesAtelierProps): JSX.Element {
       const depart = courante(e);
       if (gardes[i] === true) {
         const c = placeCasier(i);
-        e.anim = { m: glisser(depart, { x: c.x, y: c.y, R: redresse(depart.R) }, reduit ? 120 : 240), t0: now };
+        e.anim = { nom: 'casier', m: glisser(depart, { x: c.x, y: c.y, R: aplatir(depart.R) }, reduit ? 120 : 340), t0: now };
       } else {
         let cible = e.maison;
         const pris = liste.some((o, j) => j !== i && gardes[j] !== true && Math.hypot(o.maison.x - cible.x, o.maison.y - cible.y) < 110);
@@ -320,7 +342,7 @@ function DesAtelierBase(props: DesAtelierProps): JSX.Element {
           cible = { x: MARBRE.x + 120 + ((i * 167) % (MARBRE.w - 240)), y: MARBRE.y + MARBRE.h - 140 };
           e.maison = cible;
         }
-        e.anim = { m: glisser(depart, { x: cible.x, y: cible.y, R: mul(rotZ((alea(i + rollId)() - 0.5) * 0.5), depart.R) }, reduit ? 120 : 260), t0: now };
+        e.anim = { nom: 'fonte', m: glisser(depart, { x: cible.x, y: cible.y, R: mul(rotZ((alea(i + rollId)() - 0.5) * 0.5), depart.R) }, reduit ? 120 : 320), t0: now };
       }
     }
 
@@ -334,6 +356,7 @@ function DesAtelierBase(props: DesAtelierProps): JSX.Element {
         const depart = courante(e);
         const retour = ou(i);
         e.anim = {
+          nom: 'yams',
           m: enchainer(glisser(depart, rang, 380, 150), (fin) => [
             rester(fin, 1500),
             glisser(fin, { x: retour.x, y: retour.y, R: fin.R }, 320, 60),
@@ -349,7 +372,7 @@ function DesAtelierBase(props: DesAtelierProps): JSX.Element {
       const allume = props.lueurs[i] === true;
       e.lueur = allume ? 1 : 0;
       if (allume && !avant.lueurs[i] && props.yams === null && !reduit && e.anim === null) {
-        e.anim = { m: sauter(courante(e), 420, 26, rollId + i), t0: now + i * 45 };
+        e.anim = { nom: 'saut', m: sauter(courante(e), 420, 26, rollId + i), t0: now + i * 45 };
       }
     }
 

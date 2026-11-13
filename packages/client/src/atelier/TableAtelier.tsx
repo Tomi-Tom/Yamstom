@@ -20,6 +20,7 @@ import { memo, useCallback, useLayoutEffect, useRef, useState, type CSSPropertie
 import { DICE_COUNT, type GameView, type RoomView, type Sheet, type Slot } from '@yamstom/engine';
 
 import { seatOf } from '../anim/tokens.js';
+import { AmbianceToggle } from '../components/AmbianceToggle.js';
 import { Die } from '../components/Die.js';
 import { COMBO_STAMP, useDes } from '../components/DiceScene.js';
 import { GameOver } from '../components/GameOver.js';
@@ -129,6 +130,7 @@ export function Plaque({ code, onMenu, children }: { code: string; onMenu: () =>
       </p>
       <div className="atelier-plaque__boutons">
         <BoutonSon />
+        <AmbianceToggle className="atelier-bouton-plaque" />
         <button type="button" className="atelier-bouton-plaque" onClick={onMenu}>
           Menu
         </button>

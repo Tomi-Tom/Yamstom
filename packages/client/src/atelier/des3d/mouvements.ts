@@ -18,6 +18,8 @@
  * montre qu'à l'arrêt.
  */
 
+import { FIRST_CONTACT } from '../../anim/throw.js';
+import { SCOOP_MS } from '../../anim/tokens.js';
 import { DE, DEMI, MAIN, MARBRE } from '../geometrie.js';
 
 /* ------------------------------------------------------------------ */
@@ -172,6 +174,24 @@ export function redresse(R: M3): number[] {
   return mul(rotZ(d), R);
 }
 
+/**
+ * La rotation « à plat » la plus proche : un dé tenu en l'air qu'on repose
+ * sans le lancer doit finir sur une face, jamais en équilibre sur une arête.
+ */
+export function aplatir(R: M3): number[] {
+  let best = ROT24[0]!;
+  let score = -Infinity;
+  for (const M of ROT24) {
+    let tr = 0;
+    for (let k = 0; k < 9; k++) tr += M[k]! * R[k]!;
+    if (tr > score) {
+      score = tr;
+      best = M;
+    }
+  }
+  return [...best];
+}
+
 /* ------------------------------------------------------------------ */
 /* Aléa reproductible                                                  */
 /* ------------------------------------------------------------------ */
@@ -219,7 +239,7 @@ export function posee(x: number, y: number, R: number[]): Pose3 {
 }
 
 /** Le temps du ramassage : le dé quitte la fonte et monte. */
-export const RAMASSAGE_MS = 170;
+export const RAMASSAGE_MS = SCOOP_MS;
 
 /** L'axe et la vitesse du dé tenu en l'air, tirés de sa graine. */
 function tournoi(graine: number): { axe: number[]; w: number } {
@@ -270,7 +290,12 @@ export function sensDuTournoi(graine: number): number {
 }
 
 /** Les phases du jet (vol, rebond, petit rebond, roulis, arrêt), en part de sa durée. */
-const PHASES = [0.28, 0.16, 0.08, 0.27, 0.12].map((p) => p / 0.91);
+/**
+ * Le premier contact tombe à `FIRST_CONTACT` du vol, comme pour le cube CSS :
+ * c'est l'heure à laquelle les sons font toucher chaque dé
+ * (`audio/declencheurs.ts`). Le reste garde les proportions de la maquette.
+ */
+const PHASES = [FIRST_CONTACT, ...[0.16, 0.08, 0.27, 0.12].map((p) => (p / 0.63) * (1 - FIRST_CONTACT))];
 
 export interface Jet {
   de: Pose3;
@@ -317,7 +342,9 @@ export function lancer({ de, vers, valeur, graine, duree, fondu = false }: Jet):
     const l = Math.hypot(a[0]!, a[1]!, a[2]!) || 1;
     return a.map((v) => v / l);
   })();
-  const Phi = (1.6 + r() * 1.0) * Math.PI * 2;
+  // Un tour à un tour et demi en l'air : au départ, moins de trente degrés
+  // par image ; au-delà de quarante-cinq, un cube devient un stroboscope.
+  const Phi = (1.0 + r() * 0.5) * Math.PI * 2;
   const derive = (r() - 0.5) * 1.1;
   const A1 = 90 + r() * 40;
   const chemin = (t: number): { R: number[]; x: number; y: number; hb: number } => {
@@ -348,7 +375,7 @@ export function lancer({ de, vers, valeur, graine, duree, fondu = false }: Jet):
       y = vers.y;
       th = thFin;
     }
-    const phi = t < Ts ? Phi * (1 - t / Ts) ** 1.7 : 0;
+    const phi = t < Ts ? Phi * (1 - t / Ts) ** 1.5 : 0;
     const psi = psi0 + derive * lisse((t - T1) / (duree - T1));
     return { R: mul(rotZ(psi), mul(rotX(th), mul(rotAxe(axe, phi), M))), x, y, hb };
   };
