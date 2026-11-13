@@ -30,6 +30,8 @@ import {
   TEMPS_CHOICES,
   type ToggleKey,
 } from '../anim/tokens.js';
+import { useAtelier } from '../atelier/Etabli.js';
+import { SalonAtelier } from '../atelier/SalonAtelier.js';
 import { ThemeToggle } from '../components/ThemeToggle.js';
 import { addBot, leaveTable, removeBot, startGame, updateOptions } from '../lib/actions.js';
 import { ARCADE_ID } from '../lib/identity.js';
@@ -75,6 +77,25 @@ export function Lobby({ room }: { room: RoomView }) {
       pushNotice(`Partagez le code ${room.code}`);
     }
   };
+
+  // En 16:9, le salon se tient sur l'établi même de la partie.
+  const atelier = useAtelier();
+  if (atelier) {
+    return (
+      <SalonAtelier
+        room={room}
+        isHost={isHost}
+        playerId={playerId}
+        canStart={canStart}
+        count={count}
+        taken={taken}
+        free={free}
+        cells={cells}
+        resume={resume}
+        onCopy={() => void copyLink()}
+      />
+    );
+  }
 
   return (
     <div className="desk min-h-full overflow-auto p-4 sm:p-6">

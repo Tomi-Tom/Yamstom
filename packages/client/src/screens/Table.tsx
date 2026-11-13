@@ -384,7 +384,7 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
           atelier
             ? {
                 x: cadre.ox + (MARBRE.x + MARBRE.w / 2) * cadre.echelle,
-                y: cadre.oy + (MARBRE.y + MARBRE.h * 0.42) * cadre.echelle,
+                y: cadre.oy + (MARBRE.y + MARBRE.h * 0.27) * cadre.echelle,
               }
             : undefined
         }
@@ -495,7 +495,9 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
               <button
                 type="button"
                 onClick={() => setLeaving(true)}
-                className="btn-quiet px-2.5 py-1 text-[11px] font-bold"
+                // Sur téléphone, la sortie vit dans le carnet (bouton « Menu ») :
+                // l'en-tête doit tenir sur une ligne.
+                className="btn-quiet px-2.5 py-1 text-[11px] font-bold max-sm:hidden"
               >
                 Quitter
               </button>

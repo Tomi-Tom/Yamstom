@@ -484,7 +484,7 @@ export function rangeeYams(index: number, valeur: number): { x: number; y: numbe
   const R = orientation(valeur, 0);
   return {
     x: MARBRE.x + MARBRE.w / 2 + (index - 2) * DE * 1.32,
-    y: MARBRE.y + MARBRE.h * 0.56,
+    y: MARBRE.y + MARBRE.h * 0.6,
     z: DEMI + 46,
     R: redresse(R),
   };

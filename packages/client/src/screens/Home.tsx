@@ -1,261 +1,225 @@
 /**
- * Accueil : choisir un pseudo, puis ouvrir une table ou en rejoindre une.
+ * Accueil : le meuble à tiroirs de la quincaillerie.
  *
- * Aucune variante ne se règle ici. Les huit cases à cocher vivent au salon, une
- * fois la table ouverte : c'est là qu'on discute des règles de la maison, et
- * c'est là que les autres joueurs peuvent les lire avant que ça commence.
+ * On entre dans l'atelier par la boutique : un meuble de quincaillier en bois,
+ * plein de petits tiroirs étiquetés, devant le panneau perforé où pendent les
+ * outils. Deux tiroirs sont tirés : celui où l'on écrit son nom (et d'où l'on
+ * ouvre une table), celui où l'on écrit le code d'une table à rejoindre. Les
+ * autres sont de la quincaillerie — on peut les entrouvrir, il n'y a que des
+ * vis dedans —, sauf « Règles du Yams » et « Réglages », qui ouvrent le carnet.
+ *
+ * Aucune variante ne se règle ici : elles vivent au salon, sur le bon de
+ * réglage, là où les autres joueurs peuvent les lire.
  */
 
 import { BoutonSon, LienArcade } from '@tombp/arcade';
-import { motion } from 'motion/react';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type JSX } from 'react';
 
 import { DEFAULT_OPTIONS } from '@yamstom/engine';
 
-import { SPRING } from '../anim/tokens.js';
+import { Carnet } from '../atelier/Carnet.js';
 import { Signature } from '../components/Signature.js';
-import { ThemeToggle } from '../components/ThemeToggle.js';
 import { createTable, joinTable } from '../lib/actions.js';
 import { ARCADE_ID, loadName, MAX_NAME_LENGTH } from '../lib/identity.js';
 import { CODE_LENGTH } from '../lib/router.js';
 
-/** Position des points d'une face, en cases d'une grille 3×3 numérotée de 1 à 9. */
-const PIPS: Record<number, readonly number[]> = {
-  1: [5],
-  2: [1, 9],
-  3: [1, 5, 9],
-  4: [1, 3, 7, 9],
-  5: [1, 3, 5, 7, 9],
-  6: [1, 3, 4, 6, 7, 9],
-};
-
 export function Home({ initialCode }: { initialCode: string }) {
   const [name, setName] = useState(loadName);
   const [code, setCode] = useState(initialCode);
-  const [mode, setMode] = useState<'create' | 'join'>(initialCode ? 'join' : 'create');
+  const [busy, setBusy] = useState(false);
+  const [carnet, setCarnet] = useState<null | 'reglages' | 'regles'>(null);
+  const nom = useRef<HTMLInputElement | null>(null);
+  const champCode = useRef<HTMLInputElement | null>(null);
 
   // Un lien d'invitation ouvert dans un onglet déjà sur l'accueil ne recharge
-  // pas la page : seul le `#` change. Le formulaire restait alors sur « Ouvrir
-  // une table », sans le code (audit de la table, § 7).
+  // pas la page : seul le `#` change. Le tiroir du code se remplit alors.
   useEffect(() => {
     if (initialCode === '') return;
     setCode(initialCode);
-    setMode('join');
   }, [initialCode]);
-  const [busy, setBusy] = useState(false);
 
   const trimmed = name.trim();
-  const ready =
-    trimmed.length > 0 && (mode === 'create' || code.trim().length === CODE_LENGTH) && !busy;
+  const codeOk = code.trim().length === CODE_LENGTH;
 
-  const submit = async (event: FormEvent) => {
+  const ouvrir = async (event: FormEvent) => {
     event.preventDefault();
-    if (!ready) return;
+    if (busy) return;
+    if (trimmed.length === 0) {
+      nom.current?.focus();
+      return;
+    }
     setBusy(true);
-    // Les actions signalent elles-mêmes leurs échecs au joueur.
-    if (mode === 'create') await createTable(trimmed, DEFAULT_OPTIONS);
-    else await joinTable(code, trimmed);
+    await createTable(trimmed, DEFAULT_OPTIONS);
+    setBusy(false);
+  };
+
+  const rejoindre = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    if (trimmed.length === 0) {
+      nom.current?.focus();
+      return;
+    }
+    if (!codeOk) {
+      champCode.current?.focus();
+      return;
+    }
+    setBusy(true);
+    await joinTable(code, trimmed);
     setBusy(false);
   };
 
   return (
-    /*
-      Le tapis plein cadre, la lampe au-dessus : la feuille est posée sur
-      quelque chose. Le dégradé n'est pas écrit ici — il vit dans `.desk`
-      depuis la tâche 10, et il vaut pour les trois écrans, pas seulement pour
-      celui-ci. Ne change que le fond : la carte garde sa largeur et le
-      formulaire sa disposition, au doigt comme à la souris.
-    */
-    <div
-      data-testid="tapis-accueil"
-      className="desk grid min-h-full place-items-center overflow-auto p-5"
-    >
-      <motion.main
-        initial={{ y: 20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={SPRING.panel}
-        className="sheet ruled margin-rule relative z-(--z-page) w-[min(27rem,100%)] p-7 pl-9"
-      >
-        {/* Le lien de retour à gauche — c'est sa place dans toute la
-            collection — et le son et le thème à droite, en flux : posées en
-            `absolute`, les commandes passaient par-dessus les dés. */}
-        <div className="flex items-center justify-between gap-3">
-          <LienArcade id={ARCADE_ID} className="shrink-0" />
-          {/* Le son en haut à droite, à côté du thème : c'est la place que le
-              cadre commun lui donne dans les onze jeux, et il partage sa clé
-              `tombp.volume` avec le hub. */}
-          <div className="flex shrink-0 items-center gap-2">
-            <BoutonSon />
-            <ThemeToggle />
-          </div>
-        </div>
+    <div data-testid="tapis-accueil" className="quincaillerie">
+      <div className="quinc-mur" aria-hidden="true">
+        <Outils />
+      </div>
+      <div className="quinc-lumiere" aria-hidden="true" />
 
-        {/* Les cinq dés ont leur ligne : sur la barre des commandes, deux sur
-            cinq sortaient du cadre à tous les formats (audit de la table, § 3). */}
-        <div className="mt-5">
-          <Hand />
-        </div>
+      <div className="quinc-coin">
+        <LienArcade id={ARCADE_ID} />
+        <BoutonSon />
+      </div>
 
-        <h1 className="font-serif-carnet mt-5 text-[2.9rem] leading-none font-bold tracking-tight">
-          Yams<span style={{ color: 'var(--crayon)' }}>tom</span>
-        </h1>
-        <p className="mt-2 text-sm" style={{ color: 'var(--ink-mid)' }}>
-          Cinq dés, trois lancers, treize cases. De deux à six joueurs, avec vos règles de
-          maison.
-        </p>
+      <main className="meuble">
+        <header className="meuble__fronton">
+          <h1 className="meuble__nom">Yamstom</h1>
+        </header>
+        <p className="meuble__sous">Quincaillerie de dés, de 2 à 6 joueurs</p>
 
-        <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
-          <Field label="Votre pseudo" htmlFor="pseudo">
-            <input
-              id="pseudo"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={MAX_NAME_LENGTH}
-              autoFocus
-              placeholder="Jean-Mi"
-              /* `text-base` et pas `text-sm` : sous seize pixels, Safari iOS
-                 zoome sur le champ à la mise au point et n'en revient pas. */
-              className="field w-full px-3.5 py-3 text-base"
-            />
-          </Field>
+        <div className="tiroirs">
+          <Tiroir etiquette="Dés en buis" contenu="buis" />
+          <Tiroir etiquette="Gobelets cuir" contenu="vide" />
+          <Tiroir etiquette="Vis 4 × 30" contenu="vis" />
 
-          <div className="card-sunk flex gap-1 p-1">
-            <Tab active={mode === 'create'} onClick={() => setMode('create')}>
-              Ouvrir une table
-            </Tab>
-            <Tab active={mode === 'join'} onClick={() => setMode('join')}>
-              Rejoindre
-            </Tab>
-          </div>
+          <form className="tiroir tiroir--ouvert tiroir--nom" onSubmit={(e) => void ouvrir(e)}>
+            <label className="etiquette etiquette--champ" htmlFor="pseudo">
+              <span>Votre nom</span>
+              <input
+                id="pseudo"
+                ref={nom}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                maxLength={MAX_NAME_LENGTH}
+                autoFocus={initialCode === ''}
+                placeholder="Jean-Mi"
+                autoComplete="nickname"
+              />
+            </label>
+            <button type="submit" className="tiroir-bouton" disabled={busy}>
+              Ouvrir la table
+            </button>
+            <p className="tiroir-note">Vous serez l’hôte : variantes, robots, lancement.</p>
+          </form>
 
-          {mode === 'join' ? (
-            <Field label="Code de la table" htmlFor="code">
+          <form
+            className={`tiroir tiroir--ouvert tiroir--code${initialCode !== '' ? ' tiroir--invite' : ''}`}
+            onSubmit={(e) => void rejoindre(e)}
+          >
+            <label className="etiquette etiquette--champ" htmlFor="code">
+              <span>Code de la table</span>
               <input
                 id="code"
+                ref={champCode}
                 value={code}
-                onChange={(event) =>
-                  setCode(event.target.value.toUpperCase().slice(0, CODE_LENGTH))
-                }
+                onChange={(event) => setCode(event.target.value.toUpperCase().slice(0, CODE_LENGTH))}
                 placeholder="ABCD"
                 autoComplete="off"
                 spellCheck={false}
-                inputMode="text"
-                className="field stamp tnum w-full px-3 py-3 text-center text-3xl font-bold"
+                autoFocus={initialCode !== ''}
+                className="etiquette__code"
               />
-            </Field>
-          ) : (
-            <p className="card-sunk px-3.5 py-3 text-xs leading-relaxed" style={{ color: 'var(--ink-mid)' }}>
-              Vous serez l’hôte : c’est vous qui choisirez les variantes, ajouterez des
-              robots et lancerez la partie.
-            </p>
-          )}
+            </label>
+            <button type="submit" className="tiroir-bouton tiroir-bouton--bleu" disabled={busy}>
+              Rejoindre la table
+            </button>
+          </form>
 
-          <button type="submit" disabled={!ready} className="btn-ink px-4 py-3.5 text-base font-bold">
-            {mode === 'create' ? 'Ouvrir la table' : 'Rejoindre la table'}
-          </button>
-        </form>
+          <div className="tiroir tiroir--bouton">
+            <button type="button" className="etiquette etiquette--bouton" onClick={() => setCarnet('regles')}>
+              Règles du Yams
+            </button>
+            <i className="poignee" aria-hidden="true" />
+          </div>
 
-        {/* En bas de la feuille, là où on signe. La partie commencée, plus
-            personne ne cherche le nom de l'auteur. */}
-        <Signature className="mt-6 text-right" />
-      </motion.main>
+          <div className="tiroir tiroir--bouton">
+            <button type="button" className="etiquette etiquette--bouton" onClick={() => setCarnet('reglages')}>
+              Réglages
+            </button>
+            <i className="poignee" aria-hidden="true" />
+          </div>
+          <Tiroir etiquette="Crayons HB" contenu="crayons" />
+          <Tiroir etiquette="Divers" contenu="vide" />
+        </div>
+        <Signature className="meuble__signature" />
+      </main>
+
+      {carnet !== null && <Carnet onClose={() => setCarnet(null)} onglet={carnet} />}
     </div>
   );
 }
 
 /**
- * Cinq dés posés sur la feuille : la main du premier lancer.
- *
- * Statique et sans logique. Le vrai dé — celui qui roule, qu'on garde d'un clic
- * et qui porte l'accessibilité — vit sur la table de jeu ; celui-ci n'est qu'un
- * dessin, et il ne doit surtout pas donner envie d'être cliqué.
+ * Un tiroir de quincaillerie : il s'entrouvre quand on le tire, et montre ce
+ * qu'il contient. Rien d'autre — c'est la personnalité du meuble, pas un menu.
  */
-function Hand() {
-  const faces = [4, 2, 6, 3, 4];
+function Tiroir({ etiquette, contenu }: { etiquette: string; contenu: 'buis' | 'vis' | 'crayons' | 'vide' }): JSX.Element {
+  const [ouvert, setOuvert] = useState(false);
   return (
-    /* Les dés cèdent la place, jamais les commandes : sur un écran étroit, le
-       dernier dé sort du cadre plutôt que de recouvrir « Arcade ». */
-    <div className="flex min-w-0 items-end gap-2 overflow-hidden" aria-hidden="true">
-      {faces.map((face, index) => (
-        <motion.span
-          key={index}
-          initial={{ y: -10, opacity: 0, rotate: 0 }}
-          animate={{ y: 0, opacity: 1, rotate: (index - 2) * 3 }}
-          transition={{ ...SPRING.badge, delay: 0.05 * index }}
-          // `shrink-0` : un dé se coupe, il ne s'aplatit pas. Sans lui, la
-          // ligne rétrécissait les cinq cubes en lamelles plutôt que d'en
-          // laisser un sortir du cadre.
-          className="grid size-8 shrink-0 grid-cols-3 grid-rows-3 gap-px rounded-[5px] p-1.5"
-          style={{
-            background: 'linear-gradient(160deg, var(--paper-mine) 0%, var(--color-paper-200) 100%)',
-            border: '1px solid var(--color-paper-400)',
-            boxShadow: 'var(--lift-2)',
-          }}
-        >
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((cell) => (
-            <span
-              key={cell}
-              className="block rounded-full"
-              style={{
-                background: (PIPS[face] ?? []).includes(cell) ? 'var(--ink-hi)' : 'transparent',
-              }}
-            />
-          ))}
-        </motion.span>
-      ))}
-    </div>
-  );
-}
-
-function Field({
-  label,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label
-        htmlFor={htmlFor}
-        className="text-[11px] font-bold tracking-[0.12em] uppercase"
-        style={{ color: 'var(--ink-lo)' }}
+    <div className={`tiroir tiroir--deco${ouvert ? ' tiroir--tire' : ''}`}>
+      <button
+        type="button"
+        className="tiroir__facade"
+        aria-expanded={ouvert}
+        aria-label={`Tiroir « ${etiquette} »`}
+        onClick={() => setOuvert((o) => !o)}
       >
-        {label}
-      </label>
-      {children}
+        <span className="etiquette" aria-hidden="true">
+          {etiquette}
+        </span>
+        <i className="poignee" aria-hidden="true" />
+      </button>
+      <span className={`tiroir__fond tiroir__fond--${contenu}`} aria-hidden="true" />
     </div>
   );
 }
 
-function Tab({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
+/** Le panneau perforé et ses outils, dessinés à la main. */
+function Outils(): JSX.Element {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className="relative flex-1 rounded-lg py-2.5 text-xs font-bold transition"
-      style={{ color: active ? 'var(--ink-hi)' : 'var(--ink-lo)' }}
-    >
-      {active && (
-        <motion.span
-          layoutId="home-tab"
-          className="absolute inset-0 rounded-lg"
-          style={{ background: 'var(--paper-mine)', boxShadow: 'var(--lift-1)' }}
-          transition={SPRING.toggle}
-        />
-      )}
-      <span className="relative">{children}</span>
-    </button>
+    <svg className="quinc-outils" viewBox="0 0 1920 780" preserveAspectRatio="xMidYMin slice">
+      {/* Équerre de menuisier */}
+      <g transform="translate(120 120) rotate(-8)">
+        <path d="M0 0 h26 v300 h160 v26 h-186z" fill="#c9ced3" stroke="#6b7178" strokeWidth="3" />
+        <path d="M0 0 h26 v300" fill="none" stroke="#fff" strokeOpacity=".4" strokeWidth="2" />
+        {Array.from({ length: 14 }, (_, i) => (
+          <line key={i} x1="0" x2={i % 2 ? 8 : 14} y1={20 + i * 20} y2={20 + i * 20} stroke="#4a4f55" strokeWidth="2" />
+        ))}
+      </g>
+      {/* Scie égoïne */}
+      <g transform="translate(1660 90) rotate(12)">
+        <path d="M0 40 L260 0 L270 70 L10 90z" fill="#b9bfc5" stroke="#5c6167" strokeWidth="3" />
+        <path d="M10 90 l8 10 l8 -10 l8 10 l8 -10 l8 10 l8 -10 l8 10 l8 -10 l8 10 l8 -10 l8 10 l8 -10 l8 10 l8 -10 l8 10 l8 -10 l8 10 l8 -10 l8 10 l8 -10 l8 10 l8 -10 l8 10 l8 -10 l8 10 l8 -10 l8 10 l8 -10 l8 10 l8 -10" fill="none" stroke="#5c6167" strokeWidth="2" />
+        <path d="M-90 30 q-20 40 20 60 h90 l-20 -80z" fill="#8a4f24" stroke="#4e2a10" strokeWidth="3" />
+        <ellipse cx="-50" cy="58" rx="22" ry="14" fill="#2a1a0e" />
+      </g>
+      {/* Marteau */}
+      <g transform="translate(1560 360) rotate(-20)">
+        <rect x="0" y="0" width="24" height="230" rx="8" fill="#c48a4a" stroke="#6e4826" strokeWidth="3" />
+        <path d="M-40 -30 h100 v34 h-100z" fill="#4a4f55" stroke="#2a2d31" strokeWidth="3" />
+        <path d="M60 -30 q30 0 40 -20 l-6 40 q-10 14 -34 14z" fill="#4a4f55" stroke="#2a2d31" strokeWidth="3" />
+      </g>
+      {/* Mètre pliant */}
+      <g transform="translate(250 520) rotate(4)">
+        {[0, 1, 2, 3].map((i) => (
+          <g key={i} transform={`rotate(${i % 2 ? 8 : -8} ${i * 64} 0) translate(${i * 64} 0)`}>
+            <rect width="66" height="20" fill="#e9b824" stroke="#a37a0f" strokeWidth="2" />
+            {[10, 20, 30, 40, 50].map((x) => (
+              <line key={x} x1={x} x2={x} y1="0" y2={x === 30 ? 10 : 6} stroke="#3a2a0c" strokeWidth="1.5" />
+            ))}
+          </g>
+        ))}
+      </g>
+    </svg>
   );
 }

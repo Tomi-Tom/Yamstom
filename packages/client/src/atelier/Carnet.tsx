@@ -21,6 +21,8 @@ export interface CarnetProps {
   /** En partie : la sortie demande confirmation et laisse un robot finir. */
   enPartie?: boolean;
   onQuitter?: () => void;
+  /** La page ouverte d'abord. */
+  onglet?: 'reglages' | 'regles';
 }
 
 const ONGLETS = [
@@ -28,8 +30,8 @@ const ONGLETS = [
   { id: 'regles', label: 'Règles' },
 ] as const;
 
-export function Carnet({ onClose, enPartie = false, onQuitter }: CarnetProps): JSX.Element {
-  const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]['id']>('reglages');
+export function Carnet({ onClose, enPartie = false, onQuitter, onglet: premier = 'reglages' }: CarnetProps): JSX.Element {
+  const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]['id']>(premier);
   const [sortie, setSortie] = useState(false);
   const fermer = useRef<HTMLButtonElement | null>(null);
 

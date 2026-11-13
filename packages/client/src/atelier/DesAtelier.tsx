@@ -61,6 +61,8 @@ export interface DesAtelierProps {
   yams: number | null;
   palier: 'moyen' | 'haut';
   echelle: number;
+  /** Simple décor (le salon) : pas de boutons, rien à toucher. */
+  decor?: boolean;
   onToggle: (index: number) => void;
   onSettled: (index: number, rollId: number) => void;
   /** Pas de WebGL : la table reprend le cube CSS. */
@@ -365,7 +367,7 @@ function DesAtelierBase(props: DesAtelierProps): JSX.Element {
   return (
     <div className="des-atelier">
       <canvas ref={canvas} className="des-atelier__gl" aria-hidden="true" />
-      <div className="des-atelier__boutons">
+      <div className="des-atelier__boutons" hidden={props.decor === true}>
         {[0, 1, 2, 3, 4].map((i) => {
           const v = valeurs[i] ?? null;
           const e = etats.current![i]!;
