@@ -7,6 +7,8 @@ import '@tombp/arcade/arcade.css';
 import { applyZTokens } from './anim/tokens.js';
 import { App } from './App.js';
 import { qualite } from './lib/qualite/index.js';
+import { armerPremierGeste } from './audio/bruitages.js';
+import { brancherSons } from './audio/declencheurs.js';
 import { useStore } from './lib/store.js';
 import './styles.css';
 import './atelier/atelier.css';
@@ -26,6 +28,10 @@ qualite({
     return state.settledRollId >= state.rollId && document.documentElement.dataset.fete === undefined;
   },
 }).demarrer();
+// Les sons : rien n'est chargé avant le premier geste (l'accueil ne coûte aucun
+// octet audio), et ils suivent ensuite le magasin, au rythme de l'écran.
+armerPremierGeste();
+brancherSons(useStore);
 
 const container = document.getElementById('root');
 if (container === null) {

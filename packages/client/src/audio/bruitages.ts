@@ -1,124 +1,178 @@
 /**
- * Les six bruits de la table.
+ * Les bruits de la table — de vrais sons, enregistrés.
  *
- * Chacun est décrit par ce qu'il imite et non par ses réglages — « le gobelet
- * qu'on secoue », « le dé qui touche le feutre » — parce que c'est ainsi qu'on
- * les règle à l'oreille sans relire le fichier. Aucun ne dépasse six dixièmes
- * de seconde, sauf la cloche : un bruitage long dans un jeu où cinq dés tombent
- * d'un coup devient une bouillie au troisième lancer.
+ * Kenney (Casino Audio, Impact Sounds, Music Jingles, RPG Audio) et Freesound,
+ * tout en CC0 (voir `public/sounds/LICENCES.md`). Ce module ne dit que *quoi*
+ * jouer ; la banque (`banque.ts`) dit *comment*, et les déclencheurs
+ * (`declencheurs.ts`) disent *quand*.
  *
- * Tous suivent le volume partagé de la collection : ils sont branchés sur le
- * bus du cadre commun, et zéro veut dire coupé — le gain du bus s'en charge,
- * aucun test de volume n'est refait ici.
+ * Chaque geste porte le siège de celui qui le fait : le son vient de sa place
+ * (panoramique léger), comme autour d'une vraie table.
  */
 
-import { bruitBlanc, bus, reveiller } from './moteur.js';
+import { bus, contexte, deverrouiller } from '@tombp/arcade';
 
-interface Note {
-  /** Hauteur en hertz. */
-  hz: number;
-  /** Retard avant l'attaque, en secondes. */
-  quand: number;
-  duree: number;
-  volume: number;
-  forme?: OscillatorType;
-}
+import { creerBanque, type Banque, type EntreeJournal } from './banque.js';
+import { COUCHES_YAMS, RELACHE_CENTS } from './catalogue.js';
 
-function jouerNotes(notes: readonly Note[]): void {
-  const ctx = reveiller();
-  const sortie = bus();
-  if (ctx === null || sortie === null) return;
-  const t0 = ctx.currentTime;
-
-  for (const note of notes) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = note.forme ?? 'triangle';
-    osc.frequency.setValueAtTime(note.hz, t0 + note.quand);
-    gain.gain.setValueAtTime(0, t0 + note.quand);
-    gain.gain.linearRampToValueAtTime(note.volume, t0 + note.quand + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + note.quand + note.duree);
-    osc.connect(gain);
-    gain.connect(sortie);
-    osc.start(t0 + note.quand);
-    osc.stop(t0 + note.quand + note.duree + 0.02);
+declare global {
+  interface Window {
+    /** Journal des sons joués, rempli seulement s'il existe (vérification Playwright). */
+    __yamstomSons?: (EntreeJournal & { horodatage: number })[];
   }
 }
 
-interface Souffle {
-  quand: number;
-  duree: number;
-  volume: number;
-  /** Fréquence de coupure au départ et à l'arrivée. */
-  de: number;
-  vers: number;
-  q?: number;
+function baseDesSons(): string {
+  const base = (import.meta.env?.BASE_URL as string | undefined) ?? '/';
+  return `${base.endsWith('/') ? base : `${base}/`}sounds/`;
 }
 
-function jouerSouffle(s: Souffle): void {
-  const ctx = reveiller();
-  const sortie = bus();
-  if (ctx === null || sortie === null) return;
-  const tampon = bruitBlanc(ctx);
-  if (tampon === null) return;
-  const t0 = ctx.currentTime + s.quand;
+let banque: Banque | null = null;
 
-  const source = ctx.createBufferSource();
-  source.buffer = tampon;
-  source.loop = true;
-
-  const filtre = ctx.createBiquadFilter();
-  filtre.type = 'bandpass';
-  filtre.frequency.setValueAtTime(s.de, t0);
-  filtre.frequency.exponentialRampToValueAtTime(Math.max(40, s.vers), t0 + s.duree);
-  filtre.Q.value = s.q ?? 1.4;
-
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0, t0);
-  gain.gain.linearRampToValueAtTime(s.volume, t0 + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + s.duree);
-
-  source.connect(filtre);
-  filtre.connect(gain);
-  gain.connect(sortie);
-  source.start(t0);
-  source.stop(t0 + s.duree + 0.05);
+function laBanque(): Banque {
+  banque ??= creerBanque({
+    contexte,
+    sortie: bus,
+    charger: async (url) => {
+      const reponse = await fetch(url);
+      if (!reponse.ok) throw new Error(`${url} : ${String(reponse.status)}`);
+      return reponse.arrayBuffer();
+    },
+    base: baseDesSons(),
+    maintenant: () => performance.now(),
+    aleatoire: Math.random,
+    differer: (travail) => {
+      const ric = (globalThis as { requestIdleCallback?: (f: () => void, o?: object) => void })
+        .requestIdleCallback;
+      if (ric) ric(travail, { timeout: 1500 });
+      else setTimeout(travail, 200);
+    },
+    journal: (entree) => {
+      if (typeof window !== 'undefined' && window.__yamstomSons) {
+        window.__yamstomSons.push({ ...entree, horodatage: performance.now() });
+      }
+    },
+  });
+  return banque;
 }
 
-/** Le gobelet qu'on secoue : un souffle sec, deux clics d'os. */
-export function secouerGobelet(): void {
-  jouerSouffle({ quand: 0, duree: 0.22, volume: 0.1, de: 1800, vers: 2400, q: 3 });
-  jouerNotes([
-    { hz: 1200, quand: 0.05, duree: 0.03, volume: 0.05, forme: 'square' },
-    { hz: 900, quand: 0.14, duree: 0.03, volume: 0.04, forme: 'square' },
-  ]);
+/** Pour les tests : repart d'une banque neuve. */
+export function oublierBanque(): void {
+  banque = null;
 }
 
-/** Un dé qui touche le feutre : un coup sourd, court. */
-export function poserDe(): void {
-  jouerNotes([{ hz: 140, quand: 0, duree: 0.07, volume: 0.09, forme: 'sine' }]);
-  jouerSouffle({ quand: 0, duree: 0.05, volume: 0.06, de: 400, vers: 150, q: 1.2 });
+/**
+ * Au premier geste : ouvre le contexte (dans le gestionnaire même, sans rien
+ * d'asynchrone avant — iOS l'exige) et lance le chargement.
+ */
+export function eveillerSons(): void {
+  if (!deverrouiller()) return;
+  void laBanque().precharger();
 }
 
-/** Un dé mis de côté : un clic net, un ton plus haut que le contact. */
-export function mettreEnReserve(): void {
-  jouerNotes([{ hz: 660, quand: 0, duree: 0.05, volume: 0.08, forme: 'triangle' }]);
+/**
+ * Écoute le premier geste de la page. L'accueil ne charge rien : c'est
+ * l'appui, n'importe lequel, qui ouvre la salle.
+ */
+export function armerPremierGeste(cible: Window = window): void {
+  const TYPES = ['pointerdown', 'keydown', 'touchend'] as const;
+  const surGeste = (): void => {
+    eveillerSons();
+    // Le contexte peut avoir été refusé (geste non reconnu) : on réessaiera.
+    if (contexte() === null) return;
+    for (const type of TYPES) cible.removeEventListener(type, surGeste, true);
+  };
+  for (const type of TYPES) cible.addEventListener(type, surGeste, true);
 }
 
-/** Le stylo qui écrit un chiffre : un grattement bref. */
-export function ecrire(): void {
-  jouerSouffle({ quand: 0, duree: 0.14, volume: 0.07, de: 2200, vers: 3400, q: 4 });
+/* ------------------------------------------------------------------ */
+/* Les dés                                                             */
+/* ------------------------------------------------------------------ */
+
+/** On secoue le gobelet : au clic, avant que le serveur ait répondu. */
+export function secouerGobelet(pan = 0): void {
+  laBanque().jouer('gobelet', { pan });
 }
 
-/** Le crayon qui raye : un trait plus long, plus grave. */
-export function rayer(): void {
-  jouerSouffle({ quand: 0, duree: 0.2, volume: 0.09, de: 900, vers: 500, q: 2 });
+/** Un dé qui se pose : quand il touche le tapis, et quand il s'arrête (secondes, depuis maintenant). */
+export interface DeQuiRoule {
+  /** La place du dé (0 à 4), pour le journal. */
+  index: number;
+  contactS: number;
+  arretS: number;
+  pan: number;
 }
 
-/** La cloche de fin de partie : deux partiels, comme chez Tartotom. */
-export function sonnerFin(): void {
-  jouerNotes([
-    { hz: 880, quand: 0, duree: 0.6, volume: 0.14, forme: 'sine' },
-    { hz: 880 * 2.4, quand: 0, duree: 0.35, volume: 0.05, forme: 'sine' },
-  ]);
+/**
+ * Le jet : les dés quittent le gobelet à `departS`, puis chacun roule et
+ * s'arrête à son heure.
+ *
+ * Le « roule » d'un dé est calé par sa **fin** : l'arrêt enregistré dans la
+ * prise tombe sur l'arrêt du dé à l'image. Si la prise est plus longue que le
+ * temps passé au sol, on en saute le début — le son ne commence jamais avant
+ * que le dé touche le tapis.
+ */
+export function jeterDes(departS: number, des: readonly DeQuiRoule[], pan = 0): void {
+  const b = laBanque();
+  // Le gobelet se tait quand les dés en sortent.
+  if (departS <= 0.005) b.couper('gobelet');
+  else setTimeout(() => b.couper('gobelet'), departS * 1000);
+  b.jouer('jet', { pan, retard: departS });
+  for (const de of des) {
+    b.jouer('roule', {
+      pan: de.pan,
+      // Cinq prises qui se superposent : chacune un peu plus bas qu'un son seul.
+      gainDb: -1.5,
+      marque: `de${String(de.index)}`,
+      caler: ({ arretS, duree }) => {
+        const finDansLeFichier = arretS ?? duree * 0.7;
+        const debut = de.arretS - finDansLeFichier;
+        if (debut >= de.contactS) return { retard: debut, depuis: 0, repere: de.arretS };
+        return { retard: de.contactS, depuis: de.contactS - debut, repere: de.arretS };
+      },
+    });
+  }
+}
+
+/** Un dé mis de côté, ou remis en jeu (la même prise, plus grave). */
+export function garderDe(garde: boolean, pan = 0): void {
+  laBanque().jouer('garde', garde ? { pan } : { pan, cents: RELACHE_CENTS });
+}
+
+/* ------------------------------------------------------------------ */
+/* La feuille                                                          */
+/* ------------------------------------------------------------------ */
+
+/** Le crayon inscrit un chiffre ; à zéro, il raye la case. */
+export function inscrire(points: number, pan = 0): void {
+  laBanque().jouer(points === 0 ? 'rayer' : 'crayon', { pan });
+}
+
+/** La prime de 35 tombe (et le bonus d'un Yams supplémentaire). */
+export function prime(pan = 0): void {
+  laBanque().jouer('prime', { pan });
+}
+
+/* ------------------------------------------------------------------ */
+/* Les belles mains et la fin                                          */
+/* ------------------------------------------------------------------ */
+
+/** Le Yams : coup de bois, jingle, la salle applaudit ; l'ambiance se tait un instant. */
+export function yams(): void {
+  const b = laBanque();
+  for (const [moment, decalage] of COUCHES_YAMS) b.jouer(moment, { retard: decalage });
+  b.assourdirAmbiance(-6, 2);
+}
+
+export function grandeSuite(): void {
+  laBanque().jouer('grande-suite');
+}
+
+export function finDePartie(): void {
+  laBanque().jouer('fin');
+}
+
+/** Allume ou éteint l'ambiance de taverne (elle attend son fichier s'il le faut). */
+export function ambiance(active: boolean): void {
+  laBanque().ambiance(active);
 }

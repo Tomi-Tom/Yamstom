@@ -1,0 +1,451 @@
+{
+ "version": 1,
+ "format": {
+  "principal": "ogg (Opus, mono, 48 kHz)",
+  "repli": "m4a (AAC, mono, 48 kHz)",
+  "chargement": "essayer .ogg, sinon .m4a (Safari < 18.4 ne lit pas Opus en .ogg)"
+ },
+ "regles": {
+  "rotation": "tirer au hasard parmi les fichiers du moment, sans rejouer celui qui vient de passer",
+  "variationHauteurPct": "par moment (0 : son long ou musical, joué tel quel)",
+  "gainDb": "gain conseillé par fichier, relatif au volume maître (0 dB = pleine échelle du fichier, crête −3 dB) ; équilibre les moments entre eux",
+  "antiRafaleMs": 40,
+  "arretS": "pour « roule » : instant de l'arrêt dans le fichier ; on démarre le son à (arrêt visuel − arretS), en sautant le début si le dé touche le tapis plus tard"
+ },
+ "moments": {
+  "gobelet": {
+   "description": "Gobelet secoué, au clic (coupé net quand les dés partent)",
+   "fichiers": [
+    {
+     "nom": "gobelet-1",
+     "ogg": "gobelet-1.ogg",
+     "m4a": "gobelet-1.m4a",
+     "dureeS": 0.53,
+     "gainDb": 2.0,
+     "octetsOgg": 3104,
+     "octetsM4a": 5420
+    },
+    {
+     "nom": "gobelet-2",
+     "ogg": "gobelet-2.ogg",
+     "m4a": "gobelet-2.m4a",
+     "dureeS": 0.53,
+     "gainDb": -0.8,
+     "octetsOgg": 4254,
+     "octetsM4a": 5507
+    },
+    {
+     "nom": "gobelet-3",
+     "ogg": "gobelet-3.ogg",
+     "m4a": "gobelet-3.m4a",
+     "dureeS": 0.55,
+     "gainDb": -1.7,
+     "octetsOgg": 4476,
+     "octetsM4a": 5721
+    },
+    {
+     "nom": "gobelet-4",
+     "ogg": "gobelet-4.ogg",
+     "m4a": "gobelet-4.m4a",
+     "dureeS": 0.45,
+     "gainDb": -8.8,
+     "octetsOgg": 2782,
+     "octetsM4a": 4941
+    }
+   ],
+   "volumeDb": -2.3,
+   "variationHauteurPct": 4
+  },
+  "jet": {
+   "description": "Les dés quittent le gobelet, sur bois (t = 0 du jet)",
+   "fichiers": [
+    {
+     "nom": "jet-1",
+     "ogg": "jet-1.ogg",
+     "m4a": "jet-1.m4a",
+     "dureeS": 0.78,
+     "gainDb": 2.0,
+     "octetsOgg": 5553,
+     "octetsM4a": 7550
+    },
+    {
+     "nom": "jet-2",
+     "ogg": "jet-2.ogg",
+     "m4a": "jet-2.m4a",
+     "dureeS": 0.61,
+     "gainDb": 2.0,
+     "octetsOgg": 3462,
+     "octetsM4a": 6213
+    },
+    {
+     "nom": "jet-3",
+     "ogg": "jet-3.ogg",
+     "m4a": "jet-3.m4a",
+     "dureeS": 0.58,
+     "gainDb": -1.4,
+     "octetsOgg": 3465,
+     "octetsM4a": 5853
+    },
+    {
+     "nom": "jet-4",
+     "ogg": "jet-4.ogg",
+     "m4a": "jet-4.m4a",
+     "dureeS": 0.8,
+     "gainDb": -0.3,
+     "octetsOgg": 4953,
+     "octetsM4a": 7933
+    },
+    {
+     "nom": "jet-5",
+     "ogg": "jet-5.ogg",
+     "m4a": "jet-5.m4a",
+     "dureeS": 0.68,
+     "gainDb": 2.0,
+     "octetsOgg": 5446,
+     "octetsM4a": 6717
+    }
+   ],
+   "volumeDb": 0.9,
+   "variationHauteurPct": 4
+  },
+  "roule": {
+   "description": "Un dé qui roule et s'arrête : un par dé relancé, la fin calée sur son arrêt",
+   "fichiers": [
+    {
+     "nom": "roule-1",
+     "ogg": "roule-1.ogg",
+     "m4a": "roule-1.m4a",
+     "dureeS": 0.69,
+     "gainDb": -2.8,
+     "octetsOgg": 5111,
+     "octetsM4a": 6865,
+     "arretS": 0.44
+    },
+    {
+     "nom": "roule-2",
+     "ogg": "roule-2.ogg",
+     "m4a": "roule-2.m4a",
+     "dureeS": 0.71,
+     "gainDb": 2.0,
+     "octetsOgg": 4152,
+     "octetsM4a": 7002,
+     "arretS": 0.25
+    },
+    {
+     "nom": "roule-3",
+     "ogg": "roule-3.ogg",
+     "m4a": "roule-3.m4a",
+     "dureeS": 0.77,
+     "gainDb": -6.5,
+     "octetsOgg": 4753,
+     "octetsM4a": 7395,
+     "arretS": 0.57
+    },
+    {
+     "nom": "roule-4",
+     "ogg": "roule-4.ogg",
+     "m4a": "roule-4.m4a",
+     "dureeS": 0.76,
+     "gainDb": 1.1,
+     "octetsOgg": 4207,
+     "octetsM4a": 7365,
+     "arretS": 0.27
+    },
+    {
+     "nom": "roule-5",
+     "ogg": "roule-5.ogg",
+     "m4a": "roule-5.m4a",
+     "dureeS": 0.76,
+     "gainDb": -4.7,
+     "octetsOgg": 4752,
+     "octetsM4a": 7285,
+     "arretS": 0.47
+    },
+    {
+     "nom": "roule-6",
+     "ogg": "roule-6.ogg",
+     "m4a": "roule-6.m4a",
+     "dureeS": 0.71,
+     "gainDb": -6.4,
+     "octetsOgg": 4419,
+     "octetsM4a": 7004,
+     "arretS": 0.42
+    }
+   ],
+   "volumeDb": -2.9,
+   "variationHauteurPct": 4
+  },
+  "garde": {
+   "description": "Dé gardé (relâché : même prise, −280 cents)",
+   "fichiers": [
+    {
+     "nom": "garde-1",
+     "ogg": "garde-1.ogg",
+     "m4a": "garde-1.m4a",
+     "dureeS": 0.43,
+     "gainDb": 2.0,
+     "octetsOgg": 2639,
+     "octetsM4a": 4663
+    },
+    {
+     "nom": "garde-2",
+     "ogg": "garde-2.ogg",
+     "m4a": "garde-2.m4a",
+     "dureeS": 0.33,
+     "gainDb": 2.0,
+     "octetsOgg": 2359,
+     "octetsM4a": 3882
+    },
+    {
+     "nom": "garde-3",
+     "ogg": "garde-3.ogg",
+     "m4a": "garde-3.m4a",
+     "dureeS": 0.41,
+     "gainDb": 0.1,
+     "octetsOgg": 2485,
+     "octetsM4a": 4509
+    },
+    {
+     "nom": "garde-4",
+     "ogg": "garde-4.ogg",
+     "m4a": "garde-4.m4a",
+     "dureeS": 0.2,
+     "gainDb": -9.4,
+     "octetsOgg": 2588,
+     "octetsM4a": 2824
+    }
+   ],
+   "volumeDb": -1.3,
+   "variationHauteurPct": 3
+  },
+  "crayon": {
+   "description": "Un chiffre inscrit au crayon",
+   "fichiers": [
+    {
+     "nom": "crayon-1",
+     "ogg": "crayon-1.ogg",
+     "m4a": "crayon-1.m4a",
+     "dureeS": 0.37,
+     "gainDb": -9.8,
+     "octetsOgg": 2761,
+     "octetsM4a": 4138
+    },
+    {
+     "nom": "crayon-2",
+     "ogg": "crayon-2.ogg",
+     "m4a": "crayon-2.m4a",
+     "dureeS": 0.39,
+     "gainDb": -12.2,
+     "octetsOgg": 2781,
+     "octetsM4a": 4216
+    },
+    {
+     "nom": "crayon-3",
+     "ogg": "crayon-3.ogg",
+     "m4a": "crayon-3.m4a",
+     "dureeS": 0.38,
+     "gainDb": -12.7,
+     "octetsOgg": 2411,
+     "octetsM4a": 4075
+    }
+   ],
+   "volumeDb": -11.6,
+   "variationHauteurPct": 3
+  },
+  "rayer": {
+   "description": "Case rayée (zéro)",
+   "fichiers": [
+    {
+     "nom": "rayer-1",
+     "ogg": "rayer-1.ogg",
+     "m4a": "rayer-1.m4a",
+     "dureeS": 0.3,
+     "gainDb": -10.4,
+     "octetsOgg": 1930,
+     "octetsM4a": 3519
+    },
+    {
+     "nom": "rayer-2",
+     "ogg": "rayer-2.ogg",
+     "m4a": "rayer-2.m4a",
+     "dureeS": 0.29,
+     "gainDb": -10.7,
+     "octetsOgg": 1796,
+     "octetsM4a": 3563
+    }
+   ],
+   "volumeDb": -10.6,
+   "variationHauteurPct": 3
+  },
+  "prime": {
+   "description": "Prime de 35 (bonus-earned)",
+   "fichiers": [
+    {
+     "nom": "prime",
+     "ogg": "prime.ogg",
+     "m4a": "prime.m4a",
+     "dureeS": 0.8,
+     "gainDb": 2.0,
+     "octetsOgg": 5785,
+     "octetsM4a": 7910
+    }
+   ],
+   "volumeDb": 2.0,
+   "variationHauteurPct": 0,
+   "note": "Joué tel quel : pas de variation de hauteur"
+  },
+  "yams-bois": {
+   "description": "Yams, couche 1 : coup de bois (t = 0)",
+   "fichiers": [
+    {
+     "nom": "yams-bois",
+     "ogg": "yams-bois.ogg",
+     "m4a": "yams-bois.m4a",
+     "dureeS": 0.31,
+     "gainDb": -0.1,
+     "octetsOgg": 1539,
+     "octetsM4a": 3682
+    }
+   ],
+   "volumeDb": -0.1,
+   "variationHauteurPct": 0,
+   "note": "Joué tel quel : pas de variation de hauteur"
+  },
+  "yams-jingle": {
+   "description": "Yams, couche 2 : jingle acier (+0,1 s)",
+   "fichiers": [
+    {
+     "nom": "yams-jingle",
+     "ogg": "yams-jingle.ogg",
+     "m4a": "yams-jingle.m4a",
+     "dureeS": 1.56,
+     "gainDb": -5.3,
+     "octetsOgg": 11093,
+     "octetsM4a": 13907
+    }
+   ],
+   "volumeDb": -5.3,
+   "variationHauteurPct": 0,
+   "note": "Joué tel quel : pas de variation de hauteur"
+  },
+  "yams-bravo": {
+   "description": "Yams, couche 3 : applaudissements (+0,3 s)",
+   "fichiers": [
+    {
+     "nom": "yams-bravo",
+     "ogg": "yams-bravo.ogg",
+     "m4a": "yams-bravo.m4a",
+     "dureeS": 2.5,
+     "gainDb": -8.4,
+     "octetsOgg": 15849,
+     "octetsM4a": 21546
+    }
+   ],
+   "volumeDb": -8.4,
+   "variationHauteurPct": 0,
+   "note": "Joué tel quel : pas de variation de hauteur"
+  },
+  "grande-suite": {
+   "description": "Grande suite",
+   "fichiers": [
+    {
+     "nom": "grande-suite",
+     "ogg": "grande-suite.ogg",
+     "m4a": "grande-suite.m4a",
+     "dureeS": 1.33,
+     "gainDb": -10.4,
+     "octetsOgg": 9209,
+     "octetsM4a": 11989
+    }
+   ],
+   "volumeDb": -10.4,
+   "variationHauteurPct": 0,
+   "note": "Joué tel quel : pas de variation de hauteur"
+  },
+  "fin": {
+   "description": "Fin de partie : petite salle qui applaudit",
+   "fichiers": [
+    {
+     "nom": "fin",
+     "ogg": "fin.ogg",
+     "m4a": "fin.m4a",
+     "dureeS": 3.97,
+     "gainDb": 2.0,
+     "octetsOgg": 24518,
+     "octetsM4a": 33859
+    }
+   ],
+   "volumeDb": 2.0,
+   "variationHauteurPct": 0,
+   "note": "Joué tel quel : pas de variation de hauteur"
+  },
+  "ambiance": {
+   "description": "Taverne (★), en boucle, coupée par défaut",
+   "fichiers": [
+    {
+     "nom": "ambiance",
+     "ogg": "ambiance.ogg",
+     "m4a": "ambiance.m4a",
+     "dureeS": 20.01,
+     "gainDb": -22.0,
+     "octetsOgg": 76654,
+     "octetsM4a": 105733
+    }
+   ],
+   "volumeDb": -22.0,
+   "boucle": true,
+   "loudnessLufsFichier": -30,
+   "variationHauteurPct": 0,
+   "note": "Boucle de 20 s fondue sur elle-même (2 s, puissance égale) : aucun clic au raccord. loop=true. Fichier à −30 LUFS, gain fixe ; gainDb −22 la place ~15 dB sous les dés. Baisser de 6 dB pendant 2 s au Yams."
+  }
+ },
+ "superpositions": {
+  "yams": {
+   "description": "Yams : trois couches, déclenchées à l’arrêt du dernier dé (tampon « Yams ! »)",
+   "couches": [
+    {
+     "moment": "yams-bois",
+     "decalageS": 0
+    },
+    {
+     "moment": "yams-jingle",
+     "decalageS": 0.1
+    },
+    {
+     "moment": "yams-bravo",
+     "decalageS": 0.3
+    }
+   ],
+   "ambiance": {
+    "db": -6,
+    "dureeS": 2
+   }
+  },
+  "jet": {
+   "description": "Un jet : gobelet (au clic) coupé en 60 ms au départ des dés ; jet à t = 0 ; puis un « roule » par dé relancé, échelonné, la fin sur l’arrêt visuel de chaque dé",
+   "couches": [
+    {
+     "moment": "jet",
+     "decalageS": 0
+    },
+    {
+     "moment": "roule",
+     "decalageS": "arrêt du dé − arretS",
+     "parDe": true,
+     "panParDe": 0.15,
+     "gainDbParDe": -1.5
+    }
+   ]
+  },
+  "releve": {
+   "description": "Dé relâché : la prise de « garde » jouée 280 cents plus bas, sans hasard de hauteur",
+   "moment": "garde",
+   "cents": -280
+  }
+ },
+ "poidsTotal": {
+  "description": "fichiers de ce dossier",
+  "oggKo": 225.9,
+  "m4aKo": 325.0
+ }
+}

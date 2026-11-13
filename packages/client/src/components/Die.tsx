@@ -186,7 +186,9 @@ function play(parts: Parts, motion: Motion, step: number, delay: number, fade: b
     fill: 'forwards',
     easing: 'linear',
   };
-  const offsets = frames.map(({ t }) => t / motion.duration);
+  // Bornés à [0, 1] : l'arrondi de la dernière pose donnait parfois 1,0000001,
+  // et WAAPI refusait toute l'animation (« Offsets must be … in the range [0,1] »).
+  const offsets = frames.map(({ t }) => Math.min(1, Math.max(0, t / motion.duration)));
   const fly = parts.fly.animate(
     frames.map(({ pose }, at) => ({
       transform: flyFrame(pose, size),
