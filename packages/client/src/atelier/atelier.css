@@ -1981,6 +1981,10 @@
     padding-bottom: 18px;
   }
 
+  .tiroir--bouton {
+    padding-bottom: 50px;
+  }
+
   .quinc-outils {
     display: none;
   }
@@ -2017,4 +2021,67 @@
 
 .atelier-sieges {
   contain: layout paint;
+}
+
+/* Cinq et six joueurs : la fiche et le ruban de masquage se serrent. */
+.atelier-fiche:has(col:nth-child(6)) .col-head > span:nth-child(2) {
+  font-size: 21px;
+}
+
+.atelier-fiche:has(col:nth-child(7)) .col-head > span:nth-child(2) {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+
+.atelier-sieges .seat-strip:has(> :nth-child(5)) {
+  gap: 6px;
+}
+
+.atelier-sieges .seat-strip:has(> :nth-child(5)) .seat-card {
+  gap: 0.4rem;
+  padding: 5px 8px 6px;
+}
+
+.atelier-sieges .seat-strip:has(> :nth-child(5)) .seat-name {
+  font-size: 18px;
+  max-width: 5.6rem;
+}
+
+.atelier-sieges .seat-strip:has(> :nth-child(5)) .seat-tag-robot,
+.atelier-sieges .seat-strip:has(> :nth-child(5)) .seat-vous {
+  display: none;
+}
+
+.atelier-sieges .seat-strip:has(> :nth-child(5)) .seat-mark {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* Le bon de réglage se lit encore en 1280 × 720 (la scène y est à 0,67). */
+.atelier-bon .text-sm {
+  font-size: 18px;
+  line-height: 1.15;
+}
+
+.atelier-bon .text-xs {
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+/* La plaque : des boutons à symbole seul, le mot reste pour les lecteurs d'écran. */
+.atelier-plaque__boutons {
+  flex-wrap: wrap;
+}
+
+.atelier-plaque .theme-toggle > span:not([aria-hidden]) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.atelier-plaque .theme-toggle > span[aria-hidden] {
+  font-size: 18px;
 }
