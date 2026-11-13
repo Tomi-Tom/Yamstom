@@ -462,7 +462,7 @@ Exemples, `yamsJoker` actif, case `yams` déjà remplie à 50 (ou 100 avec `yams
 - **R184b** — Si le joueur qui a la main se déconnecte, la table **attend** (délai de
   reconnexion, 60 s) et son temps restant est mis de côté, puis lui est rendu à son
   retour. Un joueur déconnecté **hors de son tour** ne fige rien.
-- **R184c** — Après **deux** tours joués d'office d'affilée (ou, sans limite, 5 min sans
+- **R184c** — Après **deux** tours joués d'office d'affilée (ou, sans limite, 2 min sans
   rien faire sur son tour), un robot joue à la place du joueur ; il reprend la main en
   jouant, en revenant ou par `room:resume`. Un absent dont le délai de reconnexion est
   écoulé est aussi remplacé par un robot.
