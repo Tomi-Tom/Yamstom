@@ -28,16 +28,16 @@ const rolled = (dice: number[], rollIndex = 1, seat = 1, kept = [false, false, f
 });
 
 describe('les durées du lancer', () => {
-  it('cinq dés à 500 ms, décalés de 65 ms : le dernier se pose à 760 ms', () => {
-    expect(THROW_MS).toBe(760);
+  it('cinq dés à 740 ms, décalés de 65 ms : le dernier se pose à 1 000 ms', () => {
+    expect(THROW_MS).toBe(1000);
   });
 
   it('une main ordinaire tient le temps du jet, ni plus ni moins', () => {
     expect(rollHold(rolled([1, 2, 4, 4, 6]))).toBe(THROW_MS);
   });
 
-  it('un Yams qui tombe allonge le jet de 700 ms, une grande suite de 350', () => {
-    expect(rollHold(rolled([3, 3, 3, 3, 3]))).toBe(THROW_MS + 700);
+  it('un Yams qui tombe allonge le jet de 2 200 ms (sa scène plein écran), une grande suite de 350', () => {
+    expect(rollHold(rolled([3, 3, 3, 3, 3]))).toBe(THROW_MS + 2200);
     expect(rollHold(rolled([2, 3, 4, 5, 6]))).toBe(THROW_MS + 350);
     expect(rollHold(rolled([2, 2, 5, 5, 5]))).toBe(THROW_MS + COMBO_MS.full);
   });
@@ -94,7 +94,7 @@ describe('la réflexion des robots', () => {
 
 describe('ce que le client a pour fêter un jet (sans le dévoiler)', () => {
   it('rollReveal dit quand le dernier dé se pose, et combien de temps fêter', () => {
-    expect(rollReveal(rolled([4, 4, 4, 4, 4]))).toEqual({ landsAtMs: THROW_MS, combo: 'yams', celebrateMs: 700 });
+    expect(rollReveal(rolled([4, 4, 4, 4, 4]))).toEqual({ landsAtMs: THROW_MS, combo: 'yams', celebrateMs: 2200 });
     const keep = [true, true, false, false, false];
     expect(rollReveal(rolled([1, 2, 3, 4, 5], 2, 1, keep), 0)).toEqual({
       landsAtMs: DICE_PACE.keep + THROW_MS,

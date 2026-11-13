@@ -139,7 +139,7 @@ describe('landingRank', () => {
       expect(landingRank(rollId, 2)).toBe(ranks[2]);
     }
     expect(ordered).toBeLessThan(5);
-    // Le dernier dé se pose à 760 ms : la fourchette donnée par l'audit des règles.
-    expect(TUMBLE_MS + 4 * TUMBLE_STAGGER_MS).toBe(760);
+    // Le dernier dé se pose à 1 000 ms : le lancer de l'Atelier (Tom, 13 nov.).
+    expect(TUMBLE_MS + 4 * TUMBLE_STAGGER_MS).toBe(1000);
   });
 });

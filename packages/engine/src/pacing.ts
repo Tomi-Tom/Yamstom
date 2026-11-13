@@ -23,8 +23,12 @@ import { DICE_COUNT, type GameEvent, type RoomOptions, type Sheet } from './type
 
 /** Le lancer, dé par dé. */
 export const DICE_PACE = {
-  /** Culbutage et atterrissage d'un dé. */
-  tumble: 500,
+  /**
+   * Culbutage et atterrissage d'un dé. 740 ms, et le cinquième se pose à
+   * 1 000 ms : le lancer de l'Atelier (décision de Tom, 13 nov.). À 760 ms, les
+   * dés en buis n'avaient pas le temps de rouler sur la fonte.
+   */
+  tumble: 740,
   /** Décalage entre deux dés d'un même jet : ils ne tombent pas en bloc. */
   stagger: 65,
   /**
@@ -49,7 +53,12 @@ export type Combo = 'yams' | 'grandeSuite' | 'carre' | 'full' | 'petiteSuite' | 
  * suite ou un brelan tombent trop souvent pour qu'on les fête.
  */
 export const COMBO_MS: Record<Combo, number> = {
-  yams: 700,
+  /**
+   * Le Yams a sa scène plein écran (13 nov.) : les dés sautent et s'alignent,
+   * la presse frappe « YAMS ! », la table tremble, le « +50 » rebondit. Elle
+   * dure 2,2 s, et personne ne joue pendant ce temps.
+   */
+  yams: 2200,
   grandeSuite: 350,
   carre: 200,
   full: 200,
