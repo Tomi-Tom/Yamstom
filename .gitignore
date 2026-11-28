@@ -7,3 +7,6 @@ dist
 .playwright-mcp
 .shots
 .shots
+
+# État local de wrangler dev
+.wrangler/
