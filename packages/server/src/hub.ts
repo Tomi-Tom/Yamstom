@@ -1,16 +1,14 @@
 /**
  * Le concentrateur : identités de connexion, salles, et aiguillage.
  *
- * Tout ce que Socket.IO faisait sans qu'on le lui demande, réduit au strict
- * nécessaire. Aucune ligne ici ne connaît le Yams : on route des messages, on
+ * Aucune ligne ici ne connaît le Yams : on route des messages, on
  * tient à jour qui est à quelle table, et on rend au gestionnaire de tables ce
  * qui lui appartient.
  *
  * Volontairement ignorant du transport : il ne connaît que `send` et `close`.
  * C'est ce qui lui permet de tourner aussi bien derrière un serveur Node
  * (paquet `ws`) que dans un Worker (`WebSocketPair`), sans une ligne de
- * différence — et c'est tout l'intérêt de l'exercice, puisqu'un Worker n'impose
- * aucune durée maximale à une connexion.
+ * différence.
  */
 
 import { randomUUID } from 'node:crypto';

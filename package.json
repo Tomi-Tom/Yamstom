@@ -15,8 +15,7 @@
     "dev:server": "npm run dev -w @yamstom/server",
     "dev:client": "npm run dev -w @yamstom/client",
     "build": "npm run build -w @yamstom/engine && npm run build -w @yamstom/client",
-    "start": "npm run start -w @yamstom/server",
-    "test": "npm run test -w @yamstom/engine && npm run test -w @yamstom/server && npm run test -w @yamstom/client && npm run test -w @yamstom/worker --if-present",
+    "test": "npm run test -w @yamstom/engine && npm run test -w @yamstom/server && npm run test -w @yamstom/client && npm run test --if-present -w @yamstom/worker",
     "typecheck": "npm run build -w @yamstom/engine && npm run typecheck -w @yamstom/engine && npm run typecheck -w @yamstom/server && npm run typecheck -w @yamstom/client && npm run typecheck -w @yamstom/worker"
   },
   "devDependencies": {

@@ -9,8 +9,7 @@
  * Ce fichier vit dans le moteur plutôt que dans le serveur pour une raison
  * simple : le client en a besoin autant que lui, et c'est le seul paquet que
  * les deux partagent déjà. Le chemin du canal existe ainsi en un exemplaire
- * unique, et rien ne peut diverger entre `vercel.json`, `api/socket.ts` et le
- * proxy de développement.
+ * unique, pour le Worker, le salon local et le client.
  *
  * Le Yams n'a aucune information cachée (R5) : tout le monde voit toutes les
  * grilles. Le serveur envoie quand même `viewFor(state, seat)` plutôt que
@@ -21,41 +20,8 @@
 import type { GameEvent, RoomOptions } from './types.js';
 import type { GameView } from './views.js';
 
-/**
- * Chemin du canal Socket.IO en hébergement classique.
- *
- * Valeur par défaut de Socket.IO : le client n'a rien à configurer, et le proxy
- * de développement de Vite la reprend telle quelle.
- */
-export const SOCKET_PATH_STANDALONE = '/socket.io';
-
-/**
- * Chemin du canal en hébergement par fonctions (Vercel).
- *
- * La plateforme ne route vers la fonction que les requêtes adressées à sa
- * propre route : le canal doit vivre dessous, sinon rien n'arrive. La valeur
- * est imposée par l'emplacement du fichier `api/socket.ts`.
- */
-export const SOCKET_PATH_FUNCTIONS = '/api/socket';
-
-/**
- * Chemin du canal WebSocket natif.
- *
- * Distinct de celui de Socket.IO pour que les deux transports cohabitent le
- * temps de la bascule : on éprouve le nouveau sans retirer l'ancien.
- */
+/** Chemin du canal WebSocket, sur le Worker comme sur le serveur local. */
 export const CHANNEL_PATH = '/ws';
-
-/**
- * Chemin effectif du canal, déduit de l'environnement.
- *
- * On passe l'environnement en argument plutôt que de lire `process.env` : la
- * fonction reste utilisable depuis un bundle client, et testable sans toucher
- * aux variables du processus.
- */
-export function socketPathFor(env: { VERCEL?: string | undefined }): string {
-  return env.VERCEL ? SOCKET_PATH_FUNCTIONS : SOCKET_PATH_STANDALONE;
-}
 
 /** Une table compte exactement deux places (R1, D1). */
 export const MIN_PLAYERS = 2;

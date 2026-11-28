@@ -1,31 +1,16 @@
 /**
- * Où joindre le canal temps réel.
+ * Où joindre le salon.
  *
- * Trois hébergements possibles, et c'est la seule chose qui les distingue côté
- * client :
- *
- * - **même origine** (développement, ou serveur classique servant le client) :
- *   ni adresse ni chemin particulier, la valeur du protocole suffit ;
- * - **fonctions Vercel** : le canal vit sous la route de la fonction, d'où
- *   `VITE_SOCKET_PATH`, posée par `vercel.json` au build ;
- * - **serveur séparé et persistant** : le client est servi ici, le socket vit
- *   ailleurs, d'où `VITE_SOCKET_URL`.
- *
- * Ce dernier cas est celui qui supprime le plafond de durée : une connexion
- * n'est plafonnée que parce qu'elle est tenue dans une invocation de fonction.
- * Un processus qui écoute sur un port n'a pas d'invocation, donc pas de
- * plafond — le serveur reste autoritaire, et rien n'est concédé à la triche.
+ * - **en production**, le Worker Cloudflare : `VITE_CHANNEL_URL`, posée au
+ *   build par `vercel.json` ;
+ * - **en développement**, l'origine de la page : Vite relaie `/ws` jusqu'au
+ *   salon local (`npm run dev`, port 3006).
  *
  * Décidé au build, jamais à l'exécution : c'est une propriété du déploiement.
+ * Une fonction pure, pour se tester sans monter de socket.
  */
 
-import { CHANNEL_PATH, SOCKET_PATH_STANDALONE } from '@yamstom/engine';
-
-export interface SocketTarget {
-  /** L'origine à joindre, ou `undefined` pour rester sur celle de la page. */
-  url: string | undefined;
-  path: string;
-}
+import { CHANNEL_PATH } from '@yamstom/engine';
 
 /** Une valeur de build utilisable, ou rien. */
 function text(raw: unknown): string | undefined {
@@ -34,19 +19,23 @@ function text(raw: unknown): string | undefined {
   return clean.length > 0 ? clean : undefined;
 }
 
-export function socketTarget(env: {
-  VITE_SOCKET_URL?: unknown;
-  VITE_SOCKET_PATH?: unknown;
-}): SocketTarget {
-  // La barre finale ferait doubler le séparateur une fois le chemin ajouté.
-  const url = text(env.VITE_SOCKET_URL)?.replace(/\/+$/, '');
-
-  // Une adresse séparée signifie canal natif : son chemin est le sien, et rien
-  // ne peut l'écraser. `VITE_SOCKET_PATH` décrit où vit Socket.IO **sur la même
-  // origine** — c'est le `buildCommand` de Vercel qui le pose — donc il n'a
-  // aucun sens sur un autre hôte. L'avoir laissé passer envoyait le client
-  // frapper une porte que le Worker ne sert pas.
-  if (url !== undefined) return { url, path: CHANNEL_PATH };
-
-  return { url: undefined, path: text(env.VITE_SOCKET_PATH) ?? SOCKET_PATH_STANDALONE };
+/**
+ * L'adresse absolue du canal.
+ *
+ * Le navigateur exige un schéma WebSocket : `https` devient `wss`, `http`
+ * devient `ws`, et le chemin du canal remplace celui de l'adresse.
+ *
+ * Une page servie en `https` impose `wss`, **quoi que dise l'adresse
+ * configurée**. Le navigateur refuse d'ouvrir un canal en clair depuis une page
+ * sûre, et il le refuse à la construction : l'exception remonte au montage et
+ * l'application ne s'affiche pas du tout. Deux jeux voisins ont passé la
+ * journée en écran noir pour un `http://` laissé dans une variable de
+ * déploiement ; la table de Yamstom ne tombera pas par la même porte.
+ */
+export function channelUrl(env: { VITE_CHANNEL_URL?: unknown }, page: { origin: string; protocol: string }): string {
+  const url = new URL(text(env.VITE_CHANNEL_URL) ?? page.origin);
+  const secure = page.protocol === 'https:' || url.protocol === 'https:' || url.protocol === 'wss:';
+  url.protocol = secure ? 'wss:' : 'ws:';
+  url.pathname = CHANNEL_PATH;
+  return url.toString();
 }

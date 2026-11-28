@@ -1,28 +1,19 @@
 /**
  * Le contrat d'un magasin de tables.
  *
- * Les deux implémentations doivent se comporter à l'identique, sans quoi les
- * tests passés sur celle en mémoire ne prouveraient rien de la production. Le
- * même corps de tests tourne donc sur les deux.
- *
- * Le magasin Redis n'est éprouvé que si `REDIS_URL` est fourni :
- *
- *     REDIS_URL=redis://127.0.0.1:6379 npm test -w @yamstom/server
- *
- * Sans URL, cette moitié est **sautée, pas réputée verte** — la sortie de
- * vitest le dit explicitement.
+ * Le magasin en mémoire sert de doublure au stockage du Durable Object : il
+ * doit se comporter comme lui, sans quoi les tests passés sur lui ne
+ * prouveraient rien de la production.
  */
 
-import { Redis } from 'ioredis';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { RedisRoomStore } from './redis-store.js';
 import { MemoryRoomStore, RoomConflictError, type RoomStore } from './store.js';
 
 interface Sample {
   origin: string;
   code: string;
-  /** Un tableau vide : le piège exact que `cjson` corromprait côté Redis. */
+  /** Un tableau vide : il doit revenir tableau, pas objet, après un aller-retour. */
   dice: number[];
   players: { name: string; sheet: Record<string, number> }[];
 }
@@ -40,9 +31,8 @@ function sample(origin = '1.1.1.1'): Sample {
 function contract(
   name: string,
   make: () => Promise<RoomStore<Sample>> | RoomStore<Sample>,
-  skip = false,
 ): void {
-  describe.skipIf(skip)(name, () => {
+  describe(name, () => {
     let store: RoomStore<Sample>;
 
     beforeEach(async () => {
@@ -117,20 +107,3 @@ function contract(
 }
 
 contract('magasin en mémoire', () => new MemoryRoomStore<Sample>());
-
-const url = process.env.REDIS_URL;
-const redis = url === undefined || url.length === 0 ? null : new Redis(url);
-
-afterAll(async () => {
-  if (redis) await redis.quit();
-});
-
-contract(
-  'magasin Redis',
-  async () => {
-    // Chaque cas repart d'une base propre : les compteurs sont globaux.
-    await (redis as Redis).flushdb();
-    return new RedisRoomStore<Sample>(redis as Redis);
-  },
-  redis === null,
-);

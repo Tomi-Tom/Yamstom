@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Serveur temps réel Yamstom (Socket.IO) — autorité sur les dés et la grille",
+  "description": "Le salon de Yamstom : autorité sur les dés et la grille, partagée avec le Worker, et serveur Node local pour le développement",
   "main": "src/index.ts",
   "scripts": {
     "dev": "tsx watch src/index.ts",
@@ -11,22 +11,15 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit",
     "test": "vitest run",
-    "smoke": "tsx src/smoke.ts",
     "smoke:ws": "tsx src/smoke-ws.ts"
   },
   "dependencies": {
-    "@socket.io/redis-adapter": "^8.3.0",
     "@yamstom/engine": "*",
-    "express": "^5.0.1",
-    "ioredis": "^6.0.0",
-    "socket.io": "^4.8.1",
     "ws": "^8.21.3"
   },
   "devDependencies": {
-    "@types/express": "^5.0.0",
     "@types/node": "^22.13.1",
     "@types/ws": "^8.18.1",
-    "socket.io-client": "^4.8.3",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
     "vitest": "^3.2.7"

@@ -1,10 +1,9 @@
 /**
- * Le même scénario de bout en bout, mais sur le canal natif.
+ * Scénario de bout en bout, en réseau réel, sur le canal.
  *
- * `smoke.ts` prouve que Socket.IO parle bien au serveur ; celui-ci prouve la
- * même chose du transport qui doit le remplacer. Tant que les deux passent, la
- * bascule ne repose sur aucune supposition : on tient une partie entière,
- * robots compris, sur du WebSocket nu.
+ * Sans adresse, il monte son propre salon sur un port éphémère : une seule
+ * commande, rien à orchestrer. On tient une partie entière, robots compris,
+ * sur du WebSocket nu — exactement ce que parle le Worker.
  */
 
 import { WebSocket } from 'ws';
@@ -20,7 +19,7 @@ import {
   type SyncPayload,
 } from '@yamstom/engine';
 
-import { createYamstomServer } from './app.js';
+import { createYamstomServer } from './ws-node.js';
 
 function fail(message: string): never {
   console.error(`ÉCHEC : ${message}`);
@@ -82,8 +81,6 @@ function wait(ms: number): Promise<void> {
 
 async function main(): Promise<void> {
   process.env.YAMSTOM_BOT_DELAY_MS = '0';
-  // L'essai est le seul endroit qui allume le canal natif pour l'instant.
-  process.env.YAMSTOM_NATIVE_CHANNEL = '1';
 
   // Avec une adresse fournie, on éprouve un serveur déjà debout — un Worker
   // local ou déployé. Sans, on monte le serveur Node ici même.

@@ -1,15 +1,15 @@
 /**
  * Le magasin de tables, adossé au stockage d'un Durable Object.
  *
- * Troisième implémentation du même contrat, après celle en mémoire et celle
- * sur Redis — et de loin la plus simple, pour une raison qui tient à la nature
+ * L'implémentation de production du contrat, l'autre étant celle en mémoire du
+ * salon local — et de loin la plus simple, pour une raison qui tient à la nature
  * de l'objet : **un Durable Object est monofilaire**. Deux écritures ne peuvent
  * pas s'y croiser, et le numéro de version n'a donc plus rien à arbitrer. On le
  * tient quand même, parce que le contrat le demande et que les tests communs le
  * vérifient, mais aucun conflit ne peut survenir ici.
  *
- * C'est aussi ce qui rend Redis inutile de ce côté : le stockage vit dans
- * l'objet, à côté de l'état, sans service tiers ni palier gratuit à surveiller.
+ * Le stockage vit dans l'objet, à côté de l'état, sans service tiers ni palier
+ * gratuit à surveiller.
  */
 
 import type { Room, RoomStateStore } from '@yamstom/server';

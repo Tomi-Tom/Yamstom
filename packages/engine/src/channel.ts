@@ -1,10 +1,8 @@
 /**
  * Le canal temps réel, côté client.
  *
- * Reprend ce que Socket.IO rendait invisible : corréler une réponse à sa
- * demande, prévenir qui écoute, et se rouvrir tout seul après une coupure.
- * Le WebSocket natif, lui, existe dans tous les hébergements envisageables —
- * y compris ceux qui n'imposent aucune durée maximale à une connexion.
+ * Corréler une réponse à sa demande, prévenir qui écoute, et se rouvrir tout
+ * seul après une coupure — par-dessus le WebSocket natif du navigateur.
  *
  * La fabrique de socket est injectée : le canal se teste ainsi entièrement
  * sans réseau, et sans dépendre du navigateur.
@@ -150,7 +148,7 @@ export class Channel {
   /**
    * Coupe volontairement, sans rouvrir toute seule.
    *
-   * Reprend la sémantique de Socket.IO : après `disconnect`, plus aucune
+   * Après `disconnect`, plus aucune
    * tentative n'est faite tant qu'on n'a pas rappelé `connect`. C'est ce qui
    * permet à l'application de forcer une reprise propre quand elle en a besoin.
    */

@@ -1,5 +1,5 @@
 /**
- * Le concentrateur : ce que Socket.IO faisait pour nous côté serveur.
+ * Le concentrateur, côté serveur.
  *
  * Identifier chaque connexion, savoir qui est à quelle table, n'envoyer un
  * message qu'à ceux que ça regarde, et refuser proprement ce qui n'a pas de

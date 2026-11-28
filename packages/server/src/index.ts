@@ -1,11 +1,13 @@
-/** Démarrage autonome : un port, un process, le client statique servi avec. */
+/** Le salon local, pour le développement : `PORT` (3006 par défaut). */
 
-import { createYamstomServer, SOCKET_PATH } from './app.js';
+import { CHANNEL_PATH } from '@yamstom/engine';
 
-// 3004 par défaut : 3002 est déjà pris par le voisin, et deux jeux qui se
-// battent pour un port sont deux jeux dont un ne démarre pas.
-const PORT = Number(process.env.PORT ?? 3004);
+import { createYamstomServer } from './ws-node.js';
+
+// 3006, comme TBP-006 : chacun son rang dans l'arcade (Garoutom tient 3004),
+// et deux jeux qui se battent pour un port sont deux jeux dont un ne démarre pas.
+const PORT = Number(process.env.PORT ?? 3006);
 
 createYamstomServer().listen(PORT, () => {
-  console.log(`Yamstom écoute sur http://localhost:${String(PORT)} (canal ${SOCKET_PATH})`);
+  console.log(`Le salon de Yamstom écoute sur ws://localhost:${String(PORT)}${CHANNEL_PATH}`);
 });

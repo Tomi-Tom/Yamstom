@@ -1,11 +1,9 @@
 /**
  * Le cadrage des messages du canal temps réel.
  *
- * Socket.IO apportait ce cadrage sans qu'on ait à y penser : un nom
- * d'évènement, une charge utile, et un accusé de réception corrélé à la
- * demande. Il ne tourne pas partout — un Worker n'a ni Express ni Socket.IO —
- * alors que le WebSocket natif, lui, existe dans tous les hébergements
- * envisageables. Ce fichier est donc le strict nécessaire pour s'en passer.
+ * Un nom d'évènement, une charge utile, et un accusé de réception corrélé à
+ * la demande, sur un WebSocket nu : il existe aussi bien sous Node que dans un
+ * Worker. Ce fichier est le strict nécessaire pour converser par-dessus.
  *
  * Trois cadres suffisent à toute la conversation :
  *
@@ -55,8 +53,8 @@ export type ServerFrame = AckFrame | EventFrame;
 /**
  * Taille maximale d'un message, en octets.
  *
- * Reprend la limite que Socket.IO appliquait déjà (`maxHttpBufferSize`). Un
- * cadre plus gros est rejeté **avant analyse** : refuser après avoir parcouru
+ * Aucun message légitime ne dépasse quelques centaines d'octets. Un cadre plus
+ * gros est rejeté **avant analyse** : refuser après avoir parcouru
  * dix mégaoctets de JSON, c'est offrir la dépense à l'attaquant.
  */
 export const MAX_FRAME_BYTES = 16 * 1024;

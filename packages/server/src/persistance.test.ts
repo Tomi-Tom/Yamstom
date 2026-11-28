@@ -1,14 +1,14 @@
 /**
  * Une table doit survivre à l'instance qui l'a vue naître.
  *
- * C'est tout le sujet : en hébergement de fonctions, le processus qui tient la
- * table peut disparaître à tout moment — expiration, redéploiement, mise à
- * l'échelle — et la reconnexion d'un joueur peut atterrir ailleurs. Si la table
- * ne vit que dans le tas de ce processus, six personnes perdent leur partie.
+ * C'est tout le sujet : le Durable Object qui tient la table peut être évincé
+ * puis réveillé, ou redéployé, et son gestionnaire repart de zéro. Si la table
+ * ne vivait que dans le tas du gestionnaire, six personnes perdraient leur
+ * partie.
  *
- * Deux `RoomManager` partageant un même magasin, c'est exactement deux
- * instances partageant un même Redis. Le magasin en mémoire suffit à le prouver :
- * ce qu'on teste ici est le partage, pas le pilote Redis.
+ * Deux `RoomManager` partageant un même magasin, c'est exactement un objet
+ * réveillé qui relit son stockage. Le magasin en mémoire suffit à le prouver :
+ * ce qu'on teste ici est le partage, pas un pilote.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';

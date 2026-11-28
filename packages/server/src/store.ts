@@ -1,15 +1,16 @@
 /**
  * Où vit une table.
  *
- * Le serveur tourne en fonctions : le processus qui tient une table peut
- * disparaître à tout moment, et la reconnexion d'un joueur peut atterrir sur un
- * autre. Une table ne peut donc pas vivre dans le tas d'un processus — elle
- * vit ici, derrière une interface que deux instances peuvent partager.
+ * Pas dans le tas du gestionnaire : derrière une interface de magasin. En
+ * production, c'est le stockage du Durable Object (`packages/worker`), qui
+ * survit à l'éviction de l'objet et aux redéploiements ; en développement et
+ * dans les tests, la mémoire.
  *
  * Deux règles gouvernent ce fichier :
  *
  * 1. **On lit et on écrit des copies.** Jamais une référence partagée. Le
- *    magasin en mémoire doit se comporter exactement comme Redis, sinon les
+ *    magasin en mémoire doit se comporter exactement comme un magasin
+ *    persistant, sinon les
  *    tests prouvent quelque chose que la production ne fera pas — et une
  *    mutation partielle interrompue par une erreur se retrouverait persistée.
  * 2. **On écrit contre une version.** Deux instances peuvent charger la même
@@ -48,10 +49,8 @@ export interface RoomStore<T = unknown> {
 /**
  * Le magasin d'une seule instance.
  *
- * C'est le comportement d'aujourd'hui, et il reste le défaut : sans Redis
- * configuré, le serveur fonctionne exactement comme avant. Il sert aussi de
- * doublure fidèle dans les tests, puisqu'il copie comme le ferait un vrai
- * magasin distant.
+ * Celui du salon local de développement. Il sert aussi de doublure fidèle dans
+ * les tests, puisqu'il copie comme le ferait un vrai magasin persistant.
  */
 export class MemoryRoomStore<T extends { origin: string }> implements RoomStore<T> {
   private readonly entries = new Map<string, StoredRoom<T>>();
