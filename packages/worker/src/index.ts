@@ -38,10 +38,13 @@
 import { CHANNEL_PATH } from '@yamstom/engine';
 import { Hub, RoomManager } from '@yamstom/server';
 
+import { Debit, FERMETURE_DEBIT, origineAdmise } from './porte.js';
 import { DurableRoomStore } from './store.js';
 
 export interface Env {
   SALON: DurableObjectNamespace;
+  /** Les pages admises à ouvrir le canal (voir `porte.ts`). */
+  ORIGINES?: string;
 }
 
 /**
@@ -88,13 +91,26 @@ export class Salon implements DurableObject {
       request.headers.get('CF-Connecting-IP') ?? '',
     );
 
+    // Une connexion ne se termine qu'une fois, qu'on la coupe ou qu'elle parte.
+    let fini = false;
+    const bye = (): void => {
+      if (fini) return;
+      fini = true;
+      void session.close();
+    };
+
+    // Le seau de jetons de cette connexion (voir `porte.ts`).
+    const debit = new Debit();
     server.addEventListener('message', (event: MessageEvent) => {
+      if (fini) return;
+      if (!debit.accepter()) {
+        server.close(FERMETURE_DEBIT, 'debit');
+        bye();
+        return;
+      }
       void session.receive(String(event.data));
     });
 
-    const bye = (): void => {
-      void session.close();
-    };
     server.addEventListener('close', bye);
     server.addEventListener('error', bye);
 
@@ -112,6 +128,10 @@ export default {
 
     if (url.pathname !== CHANNEL_PATH) {
       return new Response('Rien ici', { status: 404 });
+    }
+
+    if (!origineAdmise(request.headers.get('Origin'), env.ORIGINES)) {
+      return new Response('Origine refusée', { status: 403 });
     }
 
     return env.SALON.get(env.SALON.idFromName(SINGLETON)).fetch(request);
