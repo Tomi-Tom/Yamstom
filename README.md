@@ -79,12 +79,17 @@ départage des égalités…) se choisissent avant de commencer.
 
 ## L'univers et le téléphone
 
+**Le téléphone a ses propres écrans**, dans `packages/client/src/poche/` (`poche.css` pour le style,
+`telephone.ts` pour savoir si l'on est sur un téléphone). L'ordinateur et la tablette gardent les leurs.
+
+**Un seul téléphone** : `packages/client/src/local/` fait tourner les règles dans la page, sans serveur ni
+réseau, robots compris, et reprend la partie après un rechargement. Adresse directe : `#/ici`.
+
 « L'Atelier » : 17 h en hiver, au fond de la quincaillerie, une lampe sur l'établi, du hêtre et de la
 fonte. Polices Big Shoulders Stencil, Archivo Narrow et Caveat Brush, livrées avec le jeu.
 
 Sur grand écran, la scène est dessinée en 1920 × 1080 puis mise à l'échelle
-(`packages/client/src/atelier/geometrie.ts`). Sur téléphone, la mise en page change dans
-`packages/client/src/styles.css`, `atelier/atelier.css` et `dice/dice.css`.
+(`packages/client/src/atelier/geometrie.ts`).
 
 ## Mise en ligne
 
