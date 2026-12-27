@@ -3,6 +3,7 @@
 import { DICE_COUNT, type GameView, type JoinResult, type RoomOptions, type Slot } from '@yamstom/engine';
 
 import { auLancer } from '../audio/declencheurs.js';
+import { fermerIci, tableLocale } from '../local/index.js';
 import { forgetToken, loadToken, saveName, saveToken } from './identity.js';
 import { goHome, goToTable } from './router.js';
 import { request } from './socket.js';
@@ -129,6 +130,15 @@ export async function updateOptions(patch: Partial<RoomOptions>): Promise<void> 
 
 export const startGame = () => run(() => request<'room:start', null>('room:start', {}));
 
+/** Une action de la table locale, avec la même forme de promesse que le réseau. */
+const ici = async (faire: () => void): Promise<null> => {
+  faire();
+  return null;
+};
+
+/** Sur un seul téléphone, la revanche part tout de suite : personne à attendre au salon. */
+export const rejouerIci = () => run(() => ici(() => tableLocale.rejouer()));
+
 export const rematch = () => run(() => request<'room:rematch', null>('room:rematch', {}));
 
 /**
@@ -138,6 +148,12 @@ export const rematch = () => run(() => request<'room:rematch', null>('room:remat
 export const resumeSeat = () => run(() => request<'room:resume', null>('room:resume', {}));
 
 export async function leaveTable(): Promise<void> {
+  if (tableLocale.enCours) {
+    // La partie reste gardée sur l'appareil : l'accueil propose de la reprendre.
+    fermerIci();
+    goHome();
+    return;
+  }
   const code = useStore.getState().room?.code;
   await run(() => request<'room:leave', null>('room:leave', {}));
   // On part volontairement : garder le jeton ferait reprendre la place tout
@@ -163,12 +179,17 @@ export const roll = (keep: readonly boolean[]) =>
     // Le gobelet se secoue à l'envoi, comme les dés partent au clic : le son
     // n'attend pas plus le serveur que l'image.
     auLancer();
+    if (tableLocale.enCours) return ici(() => tableLocale.jouer({ type: 'roll', keep: [...keep] }));
     return request<'game:roll', null>('game:roll', { keep: [...keep] });
   });
 
 /** Inscrire la main dans une case, y compris volontairement à zéro (R40). */
 export const score = (slot: Slot) =>
-  runOnce(() => request<'game:score', null>('game:score', { slot }));
+  runOnce(() =>
+    tableLocale.enCours
+      ? ici(() => tableLocale.jouer({ type: 'score', slot }))
+      : request<'game:score', null>('game:score', { slot }),
+  );
 
 /** Le masque du premier lancer : rien à garder, rien n'a encore été tiré (R20). */
 const FIRST_ROLL: boolean[] = new Array<boolean>(DICE_COUNT).fill(false);

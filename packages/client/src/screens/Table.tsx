@@ -52,6 +52,8 @@ import { GameOver } from '../components/GameOver.js';
 import { ScoreGrid } from '../components/ScoreGrid.js';
 import { SeatBar } from '../components/SeatBar.js';
 import { leaveTable, resumeSeat, score } from '../lib/actions.js';
+import { Partie } from '../poche/Partie.js';
+import { usePoche } from '../poche/telephone.js';
 import { elapsedRatio, URGENT_MS, useRemaining } from '../lib/clock.js';
 import {
   deadlineForSeat,
@@ -85,6 +87,8 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
   const cadre = useCadre();
   const atelier = atelierPossible(cadre.largeur, cadre.hauteur);
   const yams = useYamsEnCours(game);
+  const poche = usePoche();
+  const local = useStore((state) => state.local);
   const [carnet, setCarnet] = useState(false);
 
   /*
@@ -371,9 +375,34 @@ export function Table({ room }: { room: RoomView }): JSX.Element {
         fete={yams}
         game={game}
         room={room}
-        secousse={() => document.querySelector<HTMLElement>(atelier ? '.etabli-secousse' : '.desk')}
+        secousse={() => document.querySelector<HTMLElement>(poche || local ? '.yp-partie' : atelier ? '.etabli-secousse' : '.desk')}
       />
     ) : null;
+
+  if (poche || local) {
+    return (
+      <>
+        <Partie
+          room={room}
+          game={game}
+          shownSheets={shownSheets}
+          armed={armed}
+          syncing={syncing}
+          diceSettled={diceSettled}
+          inked={inked}
+          celebratingSlot={flash === null ? null : 'yams'}
+          remaining={deadline === null ? null : remaining}
+          ratio={ratio}
+          forced={forced}
+          standIn={me?.standIn === true}
+          isHost={me?.isHost === true}
+          houseRules={houseRules}
+          onActivate={onActivate}
+        />
+        {fete}
+      </>
+    );
+  }
 
   if (atelier) {
     return (

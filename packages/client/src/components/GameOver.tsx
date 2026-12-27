@@ -39,10 +39,11 @@ export interface GameOverProps {
   isHost: boolean;
 }
 
-export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JSX.Element {
+/** Le classement final, tel qu'il est écrit à l'écran. */
+export function classer(game: GameView, room: RoomView, shownSheets: readonly Sheet[]) {
   const winners = new Set(game.winners);
 
-  const ranking = game.players
+  return game.players
     .map((player) => {
       const sheet = shownSheetOf(shownSheets, player.seat);
       return {
@@ -56,6 +57,10 @@ export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JS
       };
     })
     .sort((a, b) => b.totals.total - a.totals.total || a.seat - b.seat);
+}
+
+export function GameOver({ game, room, shownSheets, isHost }: GameOverProps): JSX.Element {
+  const ranking = classer(game, room, shownSheets);
 
   /*
     La raison de revenir, calculée une fois par partie.
@@ -234,7 +239,7 @@ interface Entree {
  * peu, un record de machine battu, une série qui court. Rien n'est inventé et
  * rien n'est demandé au serveur — les tables ne survivent pas à leur partie.
  */
-function raisonDeRevenir(ranking: readonly Entree[], code: string): string {
+export function raisonDeRevenir(ranking: readonly Entree[], code: string): string {
   const meilleur = ranking[0];
   if (meilleur === undefined) return 'Revanche ?';
 

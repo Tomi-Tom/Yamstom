@@ -8,6 +8,10 @@ describe('routage par fragment', () => {
     expect(parseRoute('#/t/ABCD')).toEqual({ name: 'table', code: 'ABCD' });
   });
 
+  it('reconnaît la table d’un seul téléphone, sans la prendre pour un code', () => {
+    expect(parseRoute('#/ici')).toEqual({ name: 'ici' });
+  });
+
   it('retombe sur l’accueil pour tout fragment non reconnu', () => {
     expect(parseRoute('')).toEqual({ name: 'home' });
     expect(parseRoute('#/')).toEqual({ name: 'home' });

@@ -142,7 +142,7 @@ export function RenduChoix(): JSX.Element {
   );
 }
 
-function Regles(): JSX.Element {
+export function Regles(): JSX.Element {
   return (
     <div className="carnet__contenu carnet__regles">
       <p>

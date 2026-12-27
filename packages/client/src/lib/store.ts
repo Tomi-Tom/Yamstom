@@ -78,6 +78,8 @@ export interface BeatView {
 
 interface StoreState {
   connected: boolean;
+  /** Partie sur un seul téléphone : aucune table en ligne derrière. */
+  local: boolean;
   playerId: string | null;
   room: RoomView | null;
   game: GameView | null;
@@ -192,6 +194,7 @@ function clampSheets(shown: readonly Sheet[], game: GameView | null): Sheet[] {
 
 export const useStore = create<StoreState>((set) => ({
   connected: false,
+  local: false,
   playerId: null,
   room: null,
   game: null,
@@ -303,7 +306,7 @@ export const useStore = create<StoreState>((set) => ({
         shownSheets[seat] = { ...(shownSheets[seat] ?? {}), [slot]: points };
       }
 
-      const announcement = describe(beat.event, state.room, state.game);
+      const announcement = describe(beat.event, state.room, state.game, state.local);
 
       return {
         shownDice: reveal.dice === null ? state.shownDice : reveal.dice,
@@ -347,6 +350,7 @@ export const useStore = create<StoreState>((set) => ({
 
   reset: () =>
     set({
+      local: false,
       room: null,
       game: null,
       playerId: null,
@@ -517,8 +521,9 @@ function pointsPhrase(points: number, slot: Slot): string {
  * lancer de dés n'a pas besoin de bannière — les dés sont là — mais un lecteur
  * d'écran doit entendre les cinq valeurs, sans quoi la partie est injouable.
  */
-function describe(event: GameEvent, room: RoomView | null, game: GameView | null): Announcement {
-  const mine = (seat: number): boolean => game !== null && game.seat === seat;
+function describe(event: GameEvent, room: RoomView | null, game: GameView | null, local: boolean): Announcement {
+  // Autour d'un seul téléphone, personne n'est « vous » : chacun porte son nom.
+  const mine = (seat: number): boolean => !local && game !== null && game.seat === seat;
   const who = (seat: number): string => (mine(seat) ? 'Vous' : nameAtSeat(room, seat));
 
   switch (event.type) {

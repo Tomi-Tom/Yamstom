@@ -37,6 +37,8 @@ import { addBot, leaveTable, removeBot, startGame, updateOptions } from '../lib/
 import { ARCADE_ID } from '../lib/identity.js';
 import { invitationLink } from '../lib/router.js';
 import { selectMe, useStore } from '../lib/store.js';
+import { Salon } from '../poche/Salon.js';
+import { usePoche } from '../poche/telephone.js';
 
 export function Lobby({ room }: { room: RoomView }) {
   const playerId = useStore((state) => state.playerId);
@@ -80,6 +82,10 @@ export function Lobby({ room }: { room: RoomView }) {
 
   // En 16:9, le salon se tient sur l'établi même de la partie.
   const atelier = useAtelier();
+  const poche = usePoche();
+  if (poche) {
+    return <Salon room={room} isHost={isHost} playerId={playerId} canStart={canStart} resume={resume} onCopy={copyLink} />;
+  }
   if (atelier) {
     return (
       <SalonAtelier
@@ -424,12 +430,15 @@ export function VariantToggle({
   hint,
   options,
   editable,
+  onChange = (patch) => void updateOptions(patch),
 }: {
   id: ToggleKey;
   label: string;
   hint: string;
   options: RoomOptions;
   editable: boolean;
+  /** Sur un seul téléphone, la règle se change sans table en ligne. */
+  onChange?: (patch: Partial<RoomOptions>) => void;
 }) {
   const checked = options[id];
 
@@ -452,7 +461,7 @@ export function VariantToggle({
         disabled={!editable}
         onChange={() => {
           if (!editable) return;
-          void updateOptions({ [id]: !checked });
+          onChange({ [id]: !checked });
         }}
         aria-describedby={`${id}-hint`}
       />

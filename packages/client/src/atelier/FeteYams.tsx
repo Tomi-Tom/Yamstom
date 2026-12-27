@@ -115,7 +115,9 @@ export function FeteYams({ fete, game, room, secousse }: FeteYamsProps): JSX.Ele
   const { palier } = useQualite();
   const reduit = prefersReducedMotion();
   const mine = fete.seat === game.seat;
-  const nom = mine ? 'Vous' : nameAtSeat(room, fete.seat);
+  // Autour d'un seul téléphone, « Vous » ne désigne personne.
+  const local = useStore((s) => s.local);
+  const nom = mine && !local ? 'Vous' : nameAtSeat(room, fete.seat);
   const [k] = useState(tailleFenetre);
 
   useEffect(() => {
@@ -231,7 +233,7 @@ export function FeteYams({ fete, game, room, secousse }: FeteYamsProps): JSX.Ele
         <div className="fy-tampon">
           <span>YAMS&nbsp;!</span>
         </div>
-        <p className="fy-nom">{mine ? 'Vous faites un Yams' : `${nom} fait un Yams`}</p>
+        <p className="fy-nom">{nom === 'Vous' ? 'Vous faites un Yams' : `${nom} fait un Yams`}</p>
         {fete.points !== null && (
           <p className="fy-points">
             <b>+{fete.points}</b> points

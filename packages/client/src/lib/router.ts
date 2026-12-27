@@ -9,7 +9,7 @@
 
 import { useSyncExternalStore } from 'react';
 
-export type Route = { name: 'home' } | { name: 'table'; code: string };
+export type Route = { name: 'home' } | { name: 'ici' } | { name: 'table'; code: string };
 
 /** Longueur d'un code de table, telle que le serveur les fabrique. */
 export const CODE_LENGTH = 4;
@@ -24,10 +24,19 @@ export const CODE_LENGTH = 4;
 const TABLE_HASH = /^#\/t\/([A-Za-z0-9]{4})$/;
 
 export function parseRoute(hash: string): Route {
+  if (hash === HASH_ICI) return ICI_ROUTE;
   const match = TABLE_HASH.exec(hash);
   const code = match?.[1];
   if (code === undefined) return { name: 'home' };
   return { name: 'table', code: code.toUpperCase() };
+}
+
+/** La partie sur un seul téléphone : elle a son adresse, pour survivre à un rechargement. */
+const HASH_ICI = '#/ici';
+const ICI_ROUTE: Route = { name: 'ici' };
+
+export function goIci(): void {
+  location.hash = HASH_ICI;
 }
 
 export function tableHash(code: string): string {

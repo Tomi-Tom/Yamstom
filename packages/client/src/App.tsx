@@ -24,6 +24,11 @@ import {
 import { autoFirstRoll, forgetAutoRoll, joinTable } from './lib/actions.js';
 import { ARCADE_ID, loadName, loadToken } from './lib/identity.js';
 import { createSyncQueue } from './lib/queue.js';
+import { brancherTableLocale, fermerIci, reprendreIci, tableLocale } from './local/index.js';
+import { partieGardee } from './local/memoire.js';
+import { Accueil } from './poche/Accueil.js';
+import { Autour } from './poche/Autour.js';
+import { usePoche } from './poche/telephone.js';
 import { useRoute } from './lib/router.js';
 import { socket } from './lib/socket.js';
 import { useStore, type Announcement, type Notice } from './lib/store.js';
@@ -36,6 +41,9 @@ export function App() {
   const room = useStore((state) => state.room);
   const game = useStore((state) => state.game);
   const connected = useStore((state) => state.connected);
+  const local = useStore((state) => state.local);
+  const ici = route.name === 'ici';
+  const poche = usePoche() || ici || local;
 
   // Une seule file pour toute la vie de l'application : elle porte l'horloge
   // des animations, la recréer ramènerait la table au présent d'un coup.
@@ -50,6 +58,18 @@ export function App() {
       { tempo: prefersReducedMotion() ? REDUCED_TEMPO : 1 },
     );
   }, []);
+
+  // Un seul téléphone : même file, mais c'est l'appareil qui tient la table.
+  // L'adresse `#/ici` la retrouve après un rechargement, la quitter la ferme.
+  useEffect(() => {
+    brancherTableLocale(queue);
+  }, [queue]);
+  useEffect(() => {
+    if (ici && !tableLocale.enCours) {
+      const gardee = partieGardee();
+      if (gardee !== null) reprendreIci(gardee);
+    } else if (!ici && tableLocale.enCours) fermerIci();
+  }, [ici]);
 
   // Chaque reconnexion ouvre un socket neuf, que le serveur ne rattache à
   // personne : il faut se réinscrire à la table, sinon on reste connecté sans
@@ -108,8 +128,9 @@ export function App() {
    * montage de `StrictMode` comme à un `sync` qui repasse.
    */
   useEffect(() => {
-    void autoFirstRoll(game);
-  }, [game]);
+    // Autour d'un seul téléphone, on se le passe : les dés attendent qu'on les lance.
+    if (!local) void autoFirstRoll(game);
+  }, [game, local]);
 
   // Une revanche vide les grilles et remet les compteurs à zéro : le premier
   // lancer de la partie suivante doit pouvoir repartir.
@@ -120,7 +141,7 @@ export function App() {
 
   const screen =
     room === null ? (
-      <Home initialCode={code} />
+      ici ? <Autour /> : poche ? <Accueil initialCode={code} /> : <Home initialCode={code} />
     ) : room.status === 'lobby' ? (
       <Lobby room={room} />
     ) : (
@@ -139,7 +160,7 @@ export function App() {
   const over = room !== null && room.status === 'finished' && game?.over !== true;
 
   return (
-    <div className="relative h-full">
+    <div className="relative h-full" data-poche={poche ? 'oui' : undefined}>
       {screen}
 
       <LiveRegion />
@@ -155,7 +176,8 @@ export function App() {
       )}
 
       <AnimatePresence>
-        {!connected && (
+        {/* Au téléphone, la coupure se dit dans l'écran lui-même : ce bandeau le couvrirait. */}
+        {!connected && !poche && (
           <motion.div
             initial={{ y: -30 }}
             animate={{ y: 0 }}
@@ -201,7 +223,7 @@ function Notices() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 bottom-4 z-(--z-announce) flex flex-col items-center gap-2 px-4"
+      className="messages pointer-events-none fixed inset-x-0 bottom-4 z-(--z-announce) flex flex-col items-center gap-2 px-4"
     >
       <AnimatePresence initial={false}>
         {notices.map((notice) => (
@@ -246,7 +268,7 @@ function Announcements() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-4 z-(--z-announce) flex flex-col items-center gap-2 px-4"
+      className="annonces pointer-events-none fixed inset-x-0 top-4 z-(--z-announce) flex flex-col items-center gap-2 px-4"
     >
       <AnimatePresence initial={false}>
         {announcements.map((announcement) => (
